@@ -3138,11 +3138,23 @@ class TestBenchmarkRowSourceResolves(unittest.TestCase):
         self.assertEqual([], dangling,
                          "dangling benchmark citations:\n  " + "\n  ".join(dangling))
 
+    def _queue_slug(self):
+        """A slug that is currently in the Phase-3 queue.
+
+        Hardcoding one rots: 'kimi-k2' was in the queue until it gained an agentic
+        score, at which point these tests started failing for a reason unrelated to
+        the thing they check. The rule under test is about source resolution, so the
+        model identity must come from the queue itself.
+        """
+        sys.path.insert(0, str(TOOLS))
+        import apply_agentic_backfill as m
+        return sorted(m.load_queue())[0]
+
     def test_writer_rejects_a_dangling_citation(self):
         sys.path.insert(0, str(TOOLS))
         import apply_agentic_backfill as m
         block = {
-            "slug": "kimi-k2",
+            "slug": self._queue_slug(),
             "benchmarks": [{"name": "Terminal-Bench 2.1", "score": 25.0, "scale": 100,
                             "source": "no-such-source-id", "config": "quoted"}],
             "sources": [{"id": "hf-moonshotai-kimi-k2-instruct",
@@ -3157,7 +3169,7 @@ class TestBenchmarkRowSourceResolves(unittest.TestCase):
     def test_writer_accepts_a_citation_the_block_mints(self):
         sys.path.insert(0, str(TOOLS))
         import apply_agentic_backfill as m
-        block = {"slug": "kimi-k2",
+        block = {"slug": self._queue_slug(),
                  "benchmarks": [{"name": "Terminal-Bench 2.1", "score": 25.0, "scale": 100,
                                  "source": "brand-new-leaderboard", "config": "quoted"}],
                  "sources": [{"id": "brand-new-leaderboard",
