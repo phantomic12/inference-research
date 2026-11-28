@@ -454,13 +454,24 @@ def collect_rows(targets: set[str]) -> tuple[list[dict], dict]:
         report[sid] = {"status": f"FETCH/PARSE FAILED: {type(e).__name__}: {e}",
                        "machine_readable": "JSON", "matched": 0}
 
-    # GAIA public results: rate-limited during this run and canonical() rejects
-    # GAIA as non-agentic, so no row could be written even with data.
+    # GAIA: checked, and it is NOT available from any public machine-readable
+    # source this tool can reach. `open-agent-leaderboard/gaia` and
+    # `gaia-benchmark/GAIA` both return 401 (private or gone), and the public
+    # `open-agent-leaderboard/results` dataset carries exactly six benchmarks --
+    # appworld_test_normal, browsecompplus, swebench, tau2_airline, tau2_retail,
+    # tau2_telecom -- with no GAIA rows. The previous version of this block
+    # hardcoded a 429 message that made it look like a transient rate limit, which
+    # invites a retry that can never succeed. Recorded as a negative result so the
+    # next run does not re-litigate it.
     sid = "gaia"
-    report[sid] = {"status": "NOT WRITTEN: datasets-server rows returned HTTP 429 after 5 tries; "
-                                "additionally canonical('GAIA') is None in tools/benchmark_names.py",
-                   "machine_readable": "JSON API", "matched": 0,
-                   "models_in_source": None}
+    report[sid] = {
+        "status": "NO PUBLIC SOURCE: not present in any reachable machine-readable dataset",
+        "machine_readable": "none found",
+        "matched": 0,
+        "note": ("open-agent-leaderboard/gaia and gaia-benchmark/GAIA return HTTP 401; "
+                 "open-agent-leaderboard/results (200, 150 rows) has no GAIA benchmark. "
+                 "The canonicalizer DOES accept GAIA now -- the blocker is the source, not the name."),
+    }
 
     return ([{"slug": k, "benchmarks": v} for k, v in sorted(blocks.items())], report)
 

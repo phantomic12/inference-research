@@ -97,11 +97,16 @@ def _split_parens(s: str) -> tuple[str, str | None]:
 # agentic-looking substrings ("Arena-Hard" is not WebArena; "MMLU" is not MCP-Atlas).
 # Checked first, so no later family rule can undo the rejection. Deliberately
 # specific: a bare "arena" would kill WebArena.
+#
+# GAIA was in this list by mistake. It is a general-assistant benchmark -- an agent
+# browses and calls tools across 466 questions -- and it is in the applier's own
+# allowlist, so the two disagreed: the lookup tool fetched 4,250 GAIA rows and could
+# emit none. Reasoning/knowledge tests stay here; GAIA is handled as a web family.
 _NON_AGENTIC = re.compile(
     r"aime|math|gpqa|mmlu|hle\b|humanity|arc-agi|hellaswag|truthfulqa|bbh"
     r"|big.?bench|livebench|ifeval|ifbench|mt.?bench|arena.?hard|alignbench"
     r"|livecodebench|humaneval|scicode|mmmu|critpt|c-eval"
-    r"|gaia|erqa|omnidoc|longbench|imo|hmmt|supergpqa|cmmlu"
+    r"|erqa|omnidoc|longbench|imo|hmmt|supergpqa|cmmlu"
 )
 
 _SWE_VARIANTS = {
@@ -215,6 +220,16 @@ def canonical(name: str) -> str | None:
             out += f" {ver.group(0).lstrip('v')}"
         return out
 
+    # GAIA: general-assistant benchmark, web+tool use. It has no version or
+    # sub-suite in practice, but leaderboard exports sometimes append a year
+    # ("GAIA 2024"), so a trailing year is stripped rather than treated as a
+    # different test. Without this entry canonical('GAIA') was None, so the
+    # third-party lookup tool fetched 4,250 GAIA rows and could not emit a single
+    # one -- the tool reported "GAIA is non-agentic in benchmark_names.py".
+    m = re.match(r"^gaia(?: (?:\d{4}|val|test))?$", stem)
+    if m:
+        return "GAIA"
+
     # ---- Tool use: BFCL, tau-bench, MCP, Toolathlon ----------------------
     # tau is special-cased: after normalization the family shows up as every
     # combination of {"tau", "tau2", "tau 2", "tau bench", "tau 2 bench",
@@ -262,7 +277,7 @@ def family_of(canon: str | None) -> str | None:
         return "terminal"
     if "swe" in low:
         return "swe"
-    if low.startswith(("browsecomp", "webarena", "webvoyager")):
+    if low.startswith(("browsecomp", "webarena", "webvoyager", "gaia")):
         return "web"
     if low.startswith(("bfcl", "tau", "mcp", "toolathlon")):
         return "tool"
