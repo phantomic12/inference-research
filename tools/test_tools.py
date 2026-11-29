@@ -3274,6 +3274,35 @@ class TestAuditAgenticRows(unittest.TestCase):
         import audit_agentic_rows as a  # noqa: PLC0415
         return a
 
+    def test_a_number_far_from_its_benchmark_name_is_not_a_pass(self):
+        """The regression that let a fabricated row through.
+
+        A stored 10.5 rescales to 0.105, and on a real model page (1,704 numbers)
+        a stray 0.1 satisfied it. Presence anywhere on the page is not evidence
+        that the benchmark scored 10.5, so the match must sit near the name.
+        """
+        a = self._mod()
+        page = ("<table><tr><td>BFCL</td><td>59.1%</td></tr>"
+                "<tr><td>Misc</td><td>0.1</td></tr></table>")
+        self.assertNotEqual(a.compare(page, 10.5, 100, "tau2-bench")["status"], a.PASS)
+
+    def test_a_number_beside_its_benchmark_name_passes(self):
+        a = self._mod()
+        page = ("<table><tr><td>Berkeley Function Calling Leaderboard (BFCL)</td>"
+                "<td>59.1%</td></tr></table>")
+        self.assertEqual(a.compare(page, 59.1, 100, "BFCL")["status"], a.PASS)
+
+    def test_a_number_beyond_the_window_is_not_a_pass(self):
+        a = self._mod()
+        page = "<td>BrowseComp</td>" + ("<td>x</td>" * 200) + "<td>0.55%</td>"
+        self.assertNotEqual(a.compare(page, 0.55, 100, "BrowseComp")["status"], a.PASS)
+
+    def test_an_unnamed_benchmark_is_never_a_pass(self):
+        """If the source never names the benchmark, a bare number proves nothing."""
+        a = self._mod()
+        page = "<table><tr><td>Something</td><td>59.1%</td></tr></table>"
+        self.assertEqual(a.compare(page, 59.1, 100, "BFCL")["status"], a.UNVERIFIABLE)
+
     def _setup(self, url="https://example.invalid/real"):
         a = self._mod()
         td = tempfile.TemporaryDirectory()
@@ -3309,33 +3338,33 @@ class TestAuditAgenticRows(unittest.TestCase):
 
     def test_exact_and_trailing_zero_forms_pass(self):
         a, sources, fetcher = self._setup()
-        for text in ("| SWE-bench Multilingual | 70.2 |", "reported 70.20 percent"):
+        for text in ("| SWE-bench Multilingual | 70.2 |", "SWE-bench Multilingual: reported 70.20 percent"):
             res = self._one(a, sources, fetcher, text)
             self.assertEqual(res["status"], a.PASS, text)
             self.assertIn("as stored", res["matched_interpretation"])
 
     def test_fraction_form_passes_and_names_the_interpretation(self):
         a, sources, fetcher = self._setup()
-        res = self._one(a, sources, fetcher, "overall score 0.702 on the suite")
+        res = self._one(a, sources, fetcher, "SWE-bench Multilingual overall score 0.702 on the suite")
         self.assertEqual(res["status"], a.PASS)
         self.assertIn("fraction", res["matched_interpretation"])
         self.assertIn("0.702", res["snippet"])
 
     def test_absent_score_is_mismatch_not_pass(self):
         a, sources, fetcher = self._setup()
-        res = self._one(a, sources, fetcher, "overall score 83.2 on the suite")
+        res = self._one(a, sources, fetcher, "SWE-bench Multilingual overall score 83.2 on the suite")
         self.assertEqual(res["status"], a.MISMATCH)
         self.assertIsNone(res["matched_interpretation"])
 
     def test_scale_one_score_matches_percent_form(self):
         a, sources, fetcher = self._setup()
-        res = self._one(a, sources, fetcher, "score = 70.2%", score=0.702, scale=1)
+        res = self._one(a, sources, fetcher, "SWE-bench Multilingual score = 70.2%", score=0.702, scale=1)
         self.assertEqual(res["status"], a.PASS)
         self.assertIn("percent", res["matched_interpretation"])
 
     def test_number_token_boundary_does_not_match_a_substring(self):
         a, sources, fetcher = self._setup()
-        res = self._one(a, sources, fetcher, "unrelated figure 170.2")
+        res = self._one(a, sources, fetcher, "SWE-bench Multilingual unrelated figure 170.2")
         self.assertEqual(res["status"], a.MISMATCH)
 
     def test_row_embedded_url_is_ignored_in_favour_of_source_record(self):
@@ -3372,7 +3401,7 @@ class TestAuditAgenticRows(unittest.TestCase):
 
     def test_one_fetch_per_url_even_with_several_rows(self):
         a, sources, fetcher = self._setup()
-        self.text = "70.2 and 80.3"
+        self.text = "SWE-bench Multilingual 70.2 and tau2-bench 80.3"
         rows = self._rows() + self._rows(name="tau2-bench", score=80.3)
         res = a.audit_rows(rows, sources_dir=sources, fetcher=fetcher)
         self.assertEqual([r["status"] for r in res], [a.PASS, a.PASS])
@@ -3404,7 +3433,7 @@ class TestAuditAgenticRows(unittest.TestCase):
 
     def test_counts_are_exact(self):
         a, sources, fetcher = self._setup()
-        self.text = "70.2"
+        self.text = "SWE-bench Multilingual 70.2 and tau2-bench 41.0"
         rows = self._rows() + self._rows(name="tau2-bench", score=99.9) + \
             self._rows(name="BFCL", score=1.0, source="missing-source")
         results = a.audit_rows(rows, sources_dir=sources, fetcher=fetcher)

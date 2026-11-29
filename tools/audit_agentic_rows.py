@@ -234,11 +234,36 @@ def visible_text(html: str) -> str:
     return re.sub(r"\s+", " ", html)
 
 
-def compare(text: str, score: float, scale: float | None = 100) -> dict:
+# How far a number may sit from its benchmark's name and still be "the score for
+# that benchmark". A leaderboard row is roughly "| name | 59.1% | #25 ... |", so a
+# correct match is within a few dozen characters. 400 is loose enough for a dense
+# table and far too tight to reach an unrelated number on the same page.
+_SCORE_WINDOW = 400
+
+
+def _benchmark_anchor(benchmark: str | None) -> str | None:
+    """The shortest distinctive fragment of a benchmark name to look for."""
+    if not benchmark:
+        return None
+    # "SWE-bench Pro" -> "SWE-bench", "tau2-bench" -> "tau2", "BrowseComp" -> "BrowseComp"
+    parts = [p for p in re.split(r"[\s\-_]+", benchmark) if len(p) >= 4]
+    if not parts:
+        return benchmark.strip() or None
+    return max(parts, key=len).lower()
+
+
+def compare(text: str, score: float, scale: float | None = 100,
+            benchmark: str | None = None) -> dict:
     """Pure, network-free core: does the fetched text contain this score?
 
     Returns PASS with the interpretation and a context snippet, or MISMATCH.
-    Presence is necessary, not sufficient -- the snippet is for a human to read.
+
+    Presence alone is not evidence. A model page carries ~1,700 numbers, and the
+    audit's own rescaling candidates turn one stored value into several: a stored
+    10.5 also becomes 0.105, and any stray 0.1 on the page then satisfies it. That
+    is how a entirely fabricated tau2-bench row passed this audit. So when the
+    benchmark name is known, the number must also appear near that name: a real
+    leaderboard cell keeps its score adjacent to what it measured.
     """
     text = visible_text(text)
     found = [(float(m.group(0)), m.start(), m.end()) for m in _NUMBER.finditer(text)]
@@ -248,13 +273,41 @@ def compare(text: str, score: float, scale: float | None = 100) -> dict:
         "matched_interpretation": None,
         "snippet": "",
     }
+    anchor = _benchmark_anchor(benchmark)
+    anchor_pos = [m.start() for m in re.finditer(re.escape(anchor), text, re.I)] if anchor else []
+
+    def near_anchor(start: int, end: int) -> bool:
+        if not anchor_pos:
+            return False
+        return any(abs(start - p) <= _SCORE_WINDOW for p in anchor_pos)
+
+    fallback = None
     for cand in result["candidates"]:
         for value, start, end in found:
-            if _close(value, cand["value"]):
-                snippet = re.sub(r"\s+", " ", text[max(0, start - 70):end + 70]).strip()
-                return {**result, "status": PASS,
-                        "matched_interpretation": cand["interpretation"],
-                        "snippet": snippet}
+            if not _close(value, cand["value"]):
+                continue
+            snippet = re.sub(r"\s+", " ", text[max(0, start - 70):end + 70]).strip()
+            hit = {**result, "status": PASS,
+                   "matched_interpretation": cand["interpretation"],
+                   "snippet": snippet}
+            if near_anchor(start, end):
+                return hit
+            # Keep it only as a last resort, and say so, so a reviewer sees that the
+            # number was found somewhere other than beside its own benchmark name.
+            if fallback is None:
+                fallback = {**hit, "detail_note": "number found, but not near the benchmark name"}
+    if fallback is not None and not anchor_pos:
+        # The source never names the benchmark (an image-only table, a URL that
+        # serves a landing page). A bare number on such a page is not evidence that
+        # THIS benchmark scored it, so this cannot be a PASS -- that is the exact
+        # false positive that let a fabricated row through. Report it as
+        # unverifiable and hand the snippet to a human.
+        return {**fallback, "status": UNVERIFIABLE,
+                "detail_note": "number found, but the source text never names the benchmark"}
+    if fallback is not None:
+        return {**result, "status": MISMATCH,
+                "snippet": fallback["snippet"],
+                "detail_note": "number appears on the page but not near the benchmark name"}
     return {**result, "status": MISMATCH}
 
 
@@ -303,7 +356,7 @@ def audit_rows(rows, *, sources_dir: Path = SOURCES, fetcher=None) -> list[dict]
                           "matched_interpretation": None, "snippet": ""}
             else:
                 text, kind = fetched
-                cmp = compare(text, row.get("score"), row.get("scale", 100))
+                cmp = compare(text, row.get("score"), row.get("scale", 100), row.get("name"))
                 result = {**base, "status": cmp["status"], "detail": kind,
                           "matched_interpretation": cmp["matched_interpretation"],
                           "snippet": cmp["snippet"]}
