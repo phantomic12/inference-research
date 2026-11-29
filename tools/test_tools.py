@@ -3053,6 +3053,119 @@ class TestSourceUrlShape(unittest.TestCase):
         self.assertEqual([], bad, "unfetchable source URLs committed")
 
 
+class TestMachineSpec(unittest.TestCase):
+    """A spec tool that mis-prices a part is worse than no tool.
+
+    Each test below corresponds to a real defect observed while building it.
+    """
+
+    @staticmethod
+    def _mod():
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "machine_spec", TOOLS / "machine_spec.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m
+
+    def test_an_accessory_never_prices_a_card(self):
+        """An SXM2->PCIe carrier was being read as a $130 V100.
+
+        The record legitimately names the V100 in accelerator_ids because the
+        adapter is FOR a V100, so id-matching alone cannot reject it.
+        """
+        m = self._mod()
+        supplies = {
+            "carrier": {"id": "carrier", "price_usd": 130.0, "kind": "used-market",
+                        "name": "SXM2->PCIe adapter / carrier board for V100 SXM2 modules",
+                        "price_basis": "adapter board", "accelerator_ids": ["v100"]},
+            "card": {"id": "card", "price_usd": 750.0, "kind": "used-market",
+                     "name": "eBay used Tesla V100 32GB PCIe card",
+                     "price_basis": "bare passive PCIe card", "accelerator_ids": ["v100"]},
+        }
+        prices = m.purchase_prices(supplies)
+        self.assertEqual(prices["v100"]["price"], 750.0,
+                         "accessory price leaked onto the card")
+
+    def test_a_bare_module_price_includes_its_carrier(self):
+        """A bare SXM2 module has no PCIe edge; that price alone is not buyable."""
+        m = self._mod()
+        supplies = {
+            "module": {"id": "module", "price_usd": 500.0, "kind": "used-market",
+                       "name": "Tesla V100 32GB SXM2 bare module",
+                       "price_basis": "bare module, no carrier", "accelerator_ids": ["v100"]},
+            "carrier": {"id": "carrier", "price_usd": 130.0, "kind": "used-market",
+                        "name": "SXM2 to PCIe adapter carrier", "price_basis": "adapter",
+                        "accelerator_ids": ["v100"]},
+        }
+        prices = m.purchase_prices(supplies)
+        self.assertGreater(prices["v100"]["price"], 500.0,
+                           "a bare module was priced as a usable card")
+
+    def test_no_dp4a_cards_do_not_outrank_usable_ones(self):
+        """A $55 K80 computes a great $/tok-s on paper and delivers ~14 tok/s.
+
+        Affordable-but-unusable must sort below usable, not above it.
+        """
+        m = self._mod()
+        accs = {
+            "k80": {"id": "k80", "name": "K80", "architecture": "kepler (GK210)",
+                    "vram_gb": 24, "memory_bandwidth_gbps": 480, "tdp_w": 300,
+                    "form_factors": ["pcie"]},
+            "mi50": {"id": "mi50", "name": "MI50X", "architecture": "gfx906",
+                     "vram_gb": 32, "memory_bandwidth_gbps": 1024, "tdp_w": 300,
+                     "form_factors": ["pcie"]},
+        }
+        prices = {"k80": {"price": 55.0, "supply_id": "s", "channel": "ebay"},
+                  "mi50": {"price": 272.0, "supply_id": "s", "channel": "ebay"}}
+        model = {"id": "m", "name": "M", "params_b": 8.0, "active_params_b": 8.0,
+                 "architecture": "dense", "max_position_embeddings": 32768,
+                 "kv_bytes": 147456}
+        res = m.plan(model, "q4_k_m", 8192, 1, None, accs, prices, {})
+        names = [r["accelerator_id"] for r in res["single_card"]]
+        self.assertIn("mi50", names)
+        if "k80" in names:
+            self.assertLess(names.index("mi50"), names.index("k80"),
+                            "an ALU-bound card outranked a usable one")
+
+    def test_kv_cache_scales_with_context_and_concurrency(self):
+        m = self._mod()
+        model = {"id": "m", "params_b": 8.0, "active_params_b": 8.0,
+                 "kv_bytes": 147456}
+        a = m.envelope(model, "q4_k_m", 8192, 1)
+        b = m.envelope(model, "q4_k_m", 32768, 1)
+        c = m.envelope(model, "q4_k_m", 8192, 4)
+        self.assertGreater(b["kv_gib"], a["kv_gib"] * 3.5)
+        # values are rounded to 2 decimals upstream, so compare with a tolerance
+        self.assertAlmostEqual(c["kv_gib"] / a["kv_gib"], 4.0, delta=0.05)
+
+    def test_a_moe_reads_only_its_active_experts(self):
+        """Total params decide fit; active params decide speed."""
+        m = self._mod()
+        moe = {"id": "moe", "params_b": 35.0, "active_params_b": 3.0,
+               "architecture": "moe", "kv_cache_bytes_per_token": 20480}
+        dense = {"id": "dense", "params_b": 35.0, "active_params_b": 35.0,
+                 "architecture": "dense", "kv_cache_bytes_per_token": 20480}
+        acc = {"vram_gb": 32, "memory_bandwidth_gbps": 1024}
+        env_m = m.envelope(moe, "q4_k_m", 8192, 1)
+        env_m["_params_b"] = 35.0
+        env_d = m.envelope(dense, "q4_k_m", 8192, 1)
+        env_d["_params_b"] = 35.0
+        self.assertGreater(m.decode_ceiling(acc, env_m, "q4_k_m")["expected"],
+                           m.decode_ceiling(acc, env_d, "q4_k_m")["expected"] * 5)
+
+    def test_the_roofline_is_calibrated_downward(self):
+        """A raw bandwidth roofline overstates decode; it must be scaled."""
+        m = self._mod()
+        self.assertLess(m.ROOFLINE_EFFICIENCY, 1.0)
+        env = {"_params_b": 8.0, "active_params_b": 8.0, "bytes_per_param": 0.60}
+        d = m.decode_ceiling({"memory_bandwidth_gbps": 1000}, env, "q4_k_m")
+        self.assertLess(d["expected"], d["ceiling"])
+        self.assertAlmostEqual(d["expected"], d["ceiling"] * m.ROOFLINE_EFFICIENCY,
+                               delta=1.0)
+
+
 class TestResweepReportDedupe(unittest.TestCase):
     """The watchdog must not re-report a row that is already in the catalog.
 
