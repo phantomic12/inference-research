@@ -1,0 +1,74 @@
+{
+  "id": "inkblot-2-mini",
+  "type": "model",
+  "name": "Inkblot-2-mini",
+  "family": "inkling",
+  "vendor": "Ex0bit",
+  "release_year": 2026,
+  "architecture": "moe",
+  "task": "text-generation",
+  "params_b": 26.389,
+  "active_params_b": 3.4,
+  "num_experts": 128,
+  "experts_per_token": 8,
+  "shared_expert": false,
+  "hidden_size": 2304,
+  "num_layers": 24,
+  "num_kv_heads": 8,
+  "head_dim": 128,
+  "gqa_ratio": 3.0,
+  "max_position_embeddings": 1048576,
+  "context_scaling": "Inherited unchanged from thinkingmachines/Inkling-2-Mini (config.json max_position_embeddings 1048576). This derivative does not publish a context-extension recipe of its own.",
+  "context_scaling_method": "native",
+  "activation": "silu",
+  "attention_variant": "hybrid: 20 of 24 layers are sliding-window attention (sliding_window_size 1024), 4 layers are global (local_layer_ids lists the 20 local layers); GQA 24 Q / 8 KV heads at head_dim 128",
+  "layer_types": [],
+  "attention_layer_indices": [
+    5,
+    11,
+    17,
+    23
+  ],
+  "kv_cache_bytes_per_token": 16384,
+  "flops_per_token_active": 6800000000.0,
+  "open_weights": true,
+  "license": "apache-2.0",
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "derivative_kind": "other",
+  "notes": "ADDED 2026-11-29 from the sweep's derivative pass (HF base_model reverse query on thinkingmachines/Inkling-2-Mini). This is an INTERPRETABLE weight edit, not a training run: the card says rse_looper edits 327 BF16/FP32 loop-control tensors (memory gates, MoE routers, short convolutions, attention output projections) - 0.84% mean change - and leaves all 24.4B quantized expert weights untouched, so parameter count is identical to the base by construction (card prints 26,386,412,544; HF API safetensors total 26,388,646,440 - a 2.2M gap the card does not explain, and params_b is taken from the API). derivative_kind is 'other' rather than 'finetune' for that reason. PARAMS/ARCH: same config.json (Inkling2LoopForConditionalGeneration, 24 layers, 128 experts top-8, 1,048,576 context, 20 sliding-window layers of 1024 + 4 global layers at indices 5, 11, 17, 23). active_params_b 3.4 is inherited from the base record. KV 16,384 B/token from the 4 global layers only, same arithmetic as models/inkling-2-mini. HARDWARE GATE: passes (13 GiB at 4-bit, 3.4B active).\n\nEVIDENCE AND WHAT IT LOSES: three rows do beat a real base column - the card re-ran the UNMODIFIED base itself at equal loop depth (greedy decoding, its own deterministic grader rse_looper/grader.py), so this is a cleaner delta than a card-vs-card comparison: LiveCodeBench v6 40.6 vs 34.4 (n=32), GSM8K 96.1 vs 93.8 (n=128, 4-pass; 94.5 vs 93.8 at 3-pass), MMLU 83.5 vs 82.5 (n=285). The sample sizes are the problem: n=32 on LiveCodeBench and n=285 on MMLU mean these are single-run deltas inside the noise floor, and 40.6 on LiveCodeBench v6 is nowhere near the catalog's small-active best (models/kolibri-1-1 93.0, models/qwen3-8-flash-next 91.9), so this is NOT a size-class upset - it is evidence that a 0.84% weight edit moves a weak benchmark a few points. It also LOSES where the card prints it: ARC-Challenge 94.0 vs base 94.3 and WinoGrande 67.0 vs 68.7 at 3-pass (it is 93.7 vs 90.0 at 4-pass), and the card's own comparison shows the base at 4 passes collapsing to 3.1% on GSM8K with 95.3% repeat loops, which is a property of the base's loop control rather than of this edit. Third-party reproduction has not happened; the card invites it. Licence apache-2.0, repo created 2026-11-26.",
+  "status": "verified",
+  "confidence": 0.5,
+  "updated": "2026-11-29",
+  "sources": [
+    "hf-ex0bit-inkblot-2-mini"
+  ],
+  "benchmarks": [
+    {
+      "name": "LiveCodeBench v6",
+      "score": 40.6,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-ex0bit-inkblot-2-mini",
+      "vendor_claim": true,
+      "config": "Card table 'Blind Held-Out Benchmarks (Compared Directly Against Default 3-Pass Base)': Inkblot-2-mini 40.6% vs 'Default Base' 34.4%, n=32 live tests, 3-pass and 4-pass equal. BASE COLUMN IS A REAL RE-RUN OF THE UNMODIFIED bf16 BASE by the editor at equal loop depth (greedy decoding, author's own deterministic grader rse_looper/grader.py), not a quant and not the base card's published number. No shot count printed; third-party reproduction not done."
+    },
+    {
+      "name": "GSM8K",
+      "score": 96.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-ex0bit-inkblot-2-mini",
+      "vendor_claim": true,
+      "config": "Same card table: Inkblot-2-mini 96.1% (123/128) at 4-pass vs 'Default Base' 93.8% (120/128) at 3-pass; at 3-pass Inkblot is 94.5 vs base 93.8. n=128 test slice, greedy decoding, author's grader. Base column is a real run of the unmodified bf16 base, not a quant."
+    },
+    {
+      "name": "MMLU",
+      "score": 83.5,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-ex0bit-inkblot-2-mini",
+      "vendor_claim": true,
+      "config": "Same card table: Inkblot-2-mini 83.5% vs 'Default Base' 82.5%, n=285 questions across 57 subjects, 3-pass (83.2 at 4-pass). Greedy decoding, author's grader. Base column is a real run of the unmodified bf16 base, not a quant."
+    }
+  ]
+}
