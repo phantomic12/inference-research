@@ -1,0 +1,21 @@
+---
+import type { GetStaticPaths } from 'astro';
+import data from '../../../public/joined/worth_running.json';
+import WorthPage from './_WorthPage.astro';
+import { WORTH_PAGE_SIZE } from './_shared';
+
+// Continuation pages only, mirroring /benchmark/[page].astro. Page 1 is the
+// canonical /worth/ route above, so the existing URL and its filters survive.
+export const getStaticPaths = (async () => {
+  const { rows } = data as { rows: unknown[] };
+  const pageCount = Math.max(1, Math.ceil(rows.length / WORTH_PAGE_SIZE));
+  return Array.from({ length: Math.max(0, pageCount - 1) }, (_, i) => ({
+    params: { page: String(i + 2) },
+    props: { page: i + 2 },
+  }));
+}) satisfies GetStaticPaths;
+
+const { page } = Astro.props as { page: number };
+---
+
+<WorthPage page={page} />

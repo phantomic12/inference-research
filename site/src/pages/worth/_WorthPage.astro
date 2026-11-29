@@ -1,0 +1,468 @@
+---
+import Base from '../../layouts/Base.astro';
+// `Fragment` is provided by Astro's compiler automatically; importing it
+// explicitly is a duplicate declaration and fails the build (PARSE_ERROR:
+// "Identifier `Fragment` has already been declared").
+import data from '../../../public/joined/worth_running.json';
+import { WORTH_PAGE_SIZE, worthPageHref } from './_shared';
+
+const { page } = Astro.props as Props;
+
+const title = page === 1 ? 'Worth Running' : `Worth Running · page ${page} of ${Math.ceil((data as { rows: unknown[] }).rows.length / WORTH_PAGE_SIZE)}`;
+const description = 'Which models are worth running: capability against system requirements, for one user and for many, and how the state-of-the-art quants change the cost.';
+
+interface Props { page: number }
+
+interface WorthRow {
+  id: string;
+  name: string;
+  release_year?: number | null;
+  active_params_b: number;
+  weights_q4_gib: number;
+  traffic_q4_gib: number;
+  kv_8k_gib: number | null;
+  single_user_gib: number;
+  multi_user_gib: number | null;
+  offload_friendly: boolean;
+  worth: number | null;
+  capability: number | null;
+  evidence_weight?: number;
+  recency_factor?: number;
+  hw_factor?: number;
+  worth_pre_fit?: number;
+  raw_capability?: number | null;
+  ranked_axes?: number;
+  bench_count?: number;
+  thin?: boolean;
+  vendor_only?: boolean;
+  footprint_gib?: number | null;
+  benchmarks?: Array<{ name: string; pct: number; relative?: number }>;
+  quant_retention?: {
+    id: string;
+    format: string | null;
+    bucket: string;
+    median_delta_pct: number;
+    rows: number;
+  } | null;
+}
+
+const source = data as { rows: WorthRow[] };
+const rows = source.rows;
+const base = import.meta.env.BASE_URL;
+
+// The full view is still build-time data and every row is still real server
+// HTML: only the slice on each page changes. The benchmark index uses the same
+// pattern because one directory-sized HTML file is too large to be useful.
+const pageCount = Math.max(1, Math.ceil(rows.length / WORTH_PAGE_SIZE));
+const currentPage = Math.min(Math.max(1, page), pageCount);
+const start = (currentPage - 1) * WORTH_PAGE_SIZE;
+const pageRows = rows.slice(start, start + WORTH_PAGE_SIZE);
+const end = Math.min(start + WORTH_PAGE_SIZE, rows.length);
+const pageNumbers = Array.from({ length: pageCount }, (_, i) => i + 1);
+
+// Mirror the build_agentic_view.py guard: a non-empty joined view that emits
+// zero rows is a build defect, not an acceptable page.
+if (source.rows.length > 0 && rows.length === 0) {
+  throw new Error(`worth view lost all ${source.rows.length} rows during server render`);
+}
+
+function esc(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function needFor(r: WorthRow, users: string): string {
+  const n = users === 'multi' ? r.multi_user_gib : r.single_user_gib;
+  return n === null ? '—' : `${n} GB`;
+}
+
+function benchLine(r: WorthRow): string {
+  const benches = (r.benchmarks ?? []).map((b) => `${b.name} ${b.relative ?? b.pct}`).join(' · ');
+  const cov = r.bench_count ? `${r.bench_count} ${r.bench_count === 1 ? 'test' : 'tests'} · ` : '';
+  const text = cov + benches;
+  return text ? `<div class="bench-line">${esc(text)}</div>` : '';
+}
+
+function quantCell(r: WorthRow): string {
+  const q = r.quant_retention;
+  if (!q) return '<td class="num">—</td>';
+  const d = q.median_delta_pct;
+  const cls = d <= -5 ? 'quant-bad' : d <= -1 ? 'quant-mid' : 'quant-good';
+  const label = `${d > 0 ? '+' : ''}${d.toFixed(1)}%`;
+  const tip = `${q.id} — ${q.format ?? 'quant'} vs its base, median of ${q.rows} benchmark${q.rows === 1 ? '' : 's'} (${q.bucket}). Card-sourced, not a record claim.`;
+  return `<td class="num ${cls}" title="${esc(tip)}">${label}<div class="bench-line">${esc(q.format ?? '')}</div></td>`;
+}
+
+function worthCell(r: WorthRow): string {
+  const w = r.worth ?? null;
+  let out = w === null ? '—' : w.toFixed(1);
+  if (r.evidence_weight) {
+    const tip = `capability ${r.capability} x recency ${r.recency_factor} (${r.release_year ?? 'undated'}) x fit ${r.hw_factor ?? '—'} = ${w} (${r.worth_pre_fit} before hardware); resident ${r.footprint_gib ?? '—'} GiB for one user at 4-bit; evidence weight ${r.evidence_weight} across ${r.ranked_axes} axes; unshrunk ${r.raw_capability ?? '—'}`;
+    out += `<div class="bench-line" title="${esc(tip)}">cap ${r.capability} · fit ${r.hw_factor ?? '—'}</div>`;
+  }
+  out += r.thin ? ' <span class="thin-flag" title="only one or two axes carry discriminating evidence">thin</span>' : '';
+  out += r.vendor_only ? ' <span class="vendor-flag">vendor</span>' : '';
+  return `<td class="num cost-cell">${out}</td>`;
+}
+---
+
+<style>
+  .copy-link {
+    padding: var(--space-2) var(--space-3);
+    background: var(--bg-sunken);
+    border: 1px solid var(--border-strong);
+    color: var(--fg-dim);
+    border-radius: var(--radius-sm);
+    font-family: var(--mono);
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+  .copy-link:hover { color: var(--fg); border-color: var(--accent-dim); }
+  .copy-link:focus-visible { outline: 2px solid var(--accent-dim); outline-offset: 2px; }
+</style>
+
+<Base title={title} description={description} nav="worth">
+  <main class="wrap" data-pagefind-body>
+    <nav class="breadcrumb">
+      <a href={import.meta.env.BASE_URL}>index</a> / <a href={worthPageHref(1, base)}>worth running</a>
+      {currentPage > 1 && <> / <span>page {currentPage}</span></>}
+    </nav>
+
+    <div class="page-head">
+      <h1>Worth Running</h1>
+      <p class="sub">
+        Models ranked by capability against what they actually need. Two numbers
+        that are usually conflated, kept apart here. <strong>Resident</strong> is the
+        whole checkpoint at <strong>4-bit</strong> — what has to fit somewhere in
+        VRAM plus system RAM. <strong>Read / token</strong> is only the weights the
+        decode step touches, which is what speed scales with and is far smaller for a
+        mixture-of-experts model: a 600B MoE reads 13.5 GB per token and still needs
+        a 279 GB file. <strong>Need</strong> adds the KV cache for
+        <strong>one user</strong> or for <strong>16 concurrent users</strong> at an
+        8k context, the part that grows with users. <em>Offload</em> marks models
+        that stay fast when the routed experts sit in system RAM.
+      </p>
+      <p class="sub">
+        <strong>Worth now</strong> is not a raw average, and it is not a plain
+        relative score either. Capability is moving fast enough that recency has to
+        dominate, so it is applied twice. First, a benchmark only counts as far as
+        it still <em>separates current models</em>: its weight is
+        <code>1 - share of reporters within 5 points of the catalog best</code>,
+        multiplied by the age of its leaders — 2026-led 1.0, 2025-led 0.30,
+        2024-led 0.06, older 0. MMLU-CoT, HellaSwag and 8-shot GSM8K now carry
+        nothing; HLE, SWE-bench Pro and Terminal-Bench drive the order. Second, the
+        model itself ages: the capability score is multiplied by 1.0 for a 2026
+        release, 0.60 for 2025, 0.25 for 2024, 0.10 for 2023, 0.05 before that, and
+        0.50 when the date is unknown.
+        In between, each benchmark is scored against the best result recorded for
+        that same benchmark here, so models tested on different suites stay
+        comparable, and the score is shrunk toward the catalog median in proportion
+        to how little evidence stands behind it — a model carried by one axis cannot
+        top the list on a technicality. <strong>cap</strong> under each score is that
+        pre-recency capability with its evidence weight, and the tooltip carries the
+        unshrunk number and the hardware fit. <strong>thin</strong> marks a ranking resting on one or two
+        axes, <strong>vendor</strong> marks scores the lab published about itself, and
+        <strong>Year</strong> is the release year the recency factor is computed from.
+      </p>
+      <p class="sub">
+        <strong>Can you actually run it?</strong> The score is multiplied by a hardware
+        fit factor tiered on the resident memory one user needs at 4-bit - weights plus
+        KV, the same figure as the <em>Need</em> column: 24 GiB or under keeps 100%, 48
+        GiB 95%, 80 GiB 92%, 160 GiB 82%, 400 GiB 68%, beyond that 55%. A sparse model
+        with ten billion or fewer active parameters is floored at 85% once the memory
+        exists, because it runs at its active size and its experts can live in system
+        RAM - the one case where a huge total is not a huge penalty. The effect is blunt
+        and deliberate: a 514 GiB model scoring 88.4 on evidence lands near 49, and all
+        twenty top models now fit inside 80 GiB, most inside 24.
+      </p>
+      <p class="sub">
+        Scores are the model at its <strong>default serving configuration</strong>,
+        not its ceiling. This matters where a lab publishes several reasoning
+        levels: gpt-oss sets <code>reasoning_effort</code> to <code>medium</code>
+        when you do not pass one, and its published <code>high</code> column is a
+        test-time-compute ceiling — ranking on that put gpt-oss-20b above models it
+        does not actually beat. Where a source documents the setting it is recorded
+        on the entry; where it publishes only a ceiling, the record says so.
+      </p>
+      <p class="sub">
+        <strong>Quant kept</strong> is the one column that is <em>not</em> a lab claim. It is
+        the median gap between some third party's quantized build of the model and that
+        build's own base, read off the derivative repo's comparison table and recomputed with
+        the metric's direction applied. Only <strong data-quant-cov>some</strong> models have such a
+        build published; the rest show a dash rather than a guess. Within
+        <strong>±1%</strong> is noise, <strong>−1 to −5%</strong> is a real haircut, worse
+        than <strong>−5%</strong> is a different and dumber model. Hover a value for the repo
+        it came from — card-sourced, not a catalog record.
+      </p>
+    </div>
+
+    <div class="join-controls" data-worth-controls>
+      <div class="control">
+        <label for="w-fit">Fits in</label>
+        <select id="w-fit" data-filter="fit">
+          <option value="">anything</option>
+          <option value="16">16 GB</option>
+          <option value="24">24 GB</option>
+          <option value="48">48 GB</option>
+          <option value="64">64 GB</option>
+          <option value="128">128 GB</option>
+        </select>
+      </div>
+      <div class="control">
+        <label for="w-users">Users</label>
+        <select id="w-users" data-filter="users">
+          <option value="single">one</option>
+          <option value="multi">16 concurrent</option>
+        </select>
+      </div>
+      <div class="control">
+        <label for="w-offload">Offload</label>
+        <select id="w-offload" data-filter="offload">
+          <option value="">all</option>
+          <option value="friendly">stays fast in RAM</option>
+        </select>
+      </div>
+      <div class="control">
+        <label for="w-scored">Show</label>
+        <select id="w-scored" data-filter="scored">
+          <option value="scored">scored only</option>
+          <option value="">including unscored</option>
+        </select>
+      </div>
+      <span class="control-count" data-count></span>
+      <button class="copy-link" type="button" data-copy-link>Copy link</button>
+    </div>
+
+    <p class="hint">
+      Showing {start + 1}–{end} of {rows.length} models, {WORTH_PAGE_SIZE} per page.
+      Filters apply to this page; every model is reachable from the page links below.
+    </p>
+
+    <div class="cost-table-wrap">
+      <table class="cost-table" data-worth-table>
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th class="num">Year</th>
+            <th class="num">Worth now<br><span class="th-note">recency + fit</span></th>
+            <th class="num">Active</th>
+            <th class="num">Resident</th>
+            <th class="num">Read / token</th>
+            <th class="num">KV / user</th>
+            <th class="num">Need</th>
+            <th class="num">Quant kept<br><span class="th-note">measured</span></th>
+            <th>Offload</th>
+          </tr>
+        </thead>
+        <tbody data-worth-body>
+          {pageRows.map((r) => (
+            <Fragment>
+              <tr
+                class="model-row"
+                data-id={r.id}
+                data-single={r.single_user_gib}
+                data-multi={r.multi_user_gib ?? ''}
+                data-offload={r.offload_friendly ? '1' : '0'}
+                data-scored={(r.worth ?? null) === null ? '0' : '1'}
+                data-quant={r.quant_retention ? '1' : '0'}
+              >
+                <td><a href={`${base}r/models/${r.id}/`}>{r.name}</a><Fragment set:html={benchLine(r)} /></td>
+                <td class="num">{r.release_year ?? '—'}</td>
+                <Fragment set:html={worthCell(r)} />
+                <td class="num">{r.active_params_b}B</td>
+                <td class="num">{r.weights_q4_gib} GB</td>
+                <td class="num">{r.traffic_q4_gib} GB</td>
+                <td class="num">{r.kv_8k_gib === null ? '—' : r.kv_8k_gib + ' GB'}</td>
+                <td class="num cost-cell" data-need-cell>{needFor(r, 'single')}</td>
+                <Fragment set:html={quantCell(r)} />
+                <td>{r.offload_friendly ? 'yes' : '—'}</td>
+              </tr>
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+    </div>
+
+    <nav class="statusbar" aria-label="Worth pages" data-worth-pages style="margin-top:1rem">
+      {currentPage > 1 && <a class="tag" href={worthPageHref(currentPage - 1, base)} data-worth-page>← previous</a>}
+      {pageNumbers.map((p) =>
+        p === currentPage ? (
+          <span class="tag" aria-current="page">{p}</span>
+        ) : (
+          <a class="tag" href={worthPageHref(p, base)} data-worth-page>{p}</a>
+        ),
+      )}
+      {currentPage < pageCount && <a class="tag" href={worthPageHref(currentPage + 1, base)} data-worth-page>next →</a>}
+    </nav>
+
+    <h2>What the quant changes</h2>
+    <p class="sub">
+      The same weights at a lower bit-width. State-of-the-art schemes hold quality
+      well past naive 4-bit, which is what moves a model from "needs a datacenter"
+      to "fits one card". Quality retention is against the lab's own full-precision
+      baseline and is a vendor claim.
+    </p>
+    <div class="cost-table-wrap">
+      <table class="cost-table">
+        <thead>
+          <tr><th>Scheme</th><th>Bits</th><th>Quality kept</th><th>Where it runs</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>GSQ-RCO (ISTA-DASLab)</td><td>3.5</td>
+            <td>task-lossless vs the base</td><td>stock llama.cpp GGUF</td>
+          </tr>
+          <tr>
+            <td>NVFP4 / MXFP4</td><td>4</td>
+            <td>within a point of FP16 on reasoning</td><td>Blackwell native; emulated elsewhere</td>
+          </tr>
+          <tr>
+            <td>QAT 2-bit (Nemotron 3.5 Bolt)</td><td>2</td>
+            <td>beats larger 16-bit models on the lab's table</td><td>24 GB, vLLM nightly</td>
+          </tr>
+          <tr>
+            <td>Ternary (Bonsai)</td><td>1.72</td>
+            <td>98% of FP16 benchmark average, vendor claim</td><td>needs a forked llama.cpp</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</Base>
+
+<script>
+  const tbody = document.querySelector('[data-worth-body]') as HTMLElement;
+  const rows = Array.from(tbody.querySelectorAll<HTMLTableRowElement>('tr.model-row'));
+  const count = document.querySelector('[data-count]') as HTMLElement | null;
+  const cov = document.querySelector('[data-quant-cov]') as HTMLElement | null;
+
+  // Filter state lives in the URL so a filtered view is shareable and the back
+  // button works. The values are read from the controls themselves rather than a
+  // parallel object, because the controls are the single source of truth for what
+  // is currently selected — a second copy is how the two drift apart.
+  const controls = {
+    fit: document.querySelector('[data-filter="fit"]') as HTMLSelectElement,
+    users: document.querySelector('[data-filter="users"]') as HTMLSelectElement,
+    offload: document.querySelector('[data-filter="offload"]') as HTMLSelectElement,
+    scored: document.querySelector('[data-filter="scored"]') as HTMLSelectElement,
+  };
+  type FilterKey = keyof typeof controls;
+  const filterKeys = Object.keys(controls) as FilterKey[];
+
+  function need(tr: HTMLTableRowElement, users: string): number | null {
+    const raw = tr.dataset[users === 'multi' ? 'multi' : 'single'];
+    if (raw === undefined || raw === '') return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function defaults(): Record<FilterKey, string> {
+    return {
+      fit: '', users: 'single', offload: '', scored: 'scored',
+    };
+  }
+
+  function readControls(): Record<FilterKey, string> {
+    const out = {} as Record<FilterKey, string>;
+    for (const key of filterKeys) out[key] = controls[key].value;
+    return out;
+  }
+
+  /** State encoded in the query string, ignoring values no option offers. */
+  function stateFromUrl(): Record<FilterKey, string> {
+    const params = new URLSearchParams(window.location.search);
+    const state = defaults();
+    for (const key of filterKeys) {
+      const value = params.get(key);
+      if (value !== null && [...controls[key].options].some((o) => o.value === value)) {
+        state[key] = value;
+      }
+    }
+    return state;
+  }
+
+  function applyControls(state: Record<FilterKey, string>): void {
+    for (const key of filterKeys) controls[key].value = state[key];
+  }
+
+  /** Write only non-default values, so the plain page keeps a clean URL. */
+  function writeUrlFromControls(): void {
+    const state = readControls();
+    const base = defaults();
+    const params = new URLSearchParams();
+    for (const key of filterKeys) {
+      if (state[key] !== base[key]) params.set(key, state[key]);
+    }
+    const query = params.toString();
+    const url = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    window.history.replaceState(window.history.state, '', url);
+  }
+
+  function render() {
+    const fit = controls.fit.value;
+    const users = controls.users.value;
+    const offload = controls.offload.value;
+    const scored = controls.scored.value;
+    const cap = fit ? Number(fit) : Infinity;
+
+    const shown = rows.filter((tr) => {
+      if (scored === 'scored' && tr.dataset.scored !== '1') return false;
+      if (offload === 'friendly' && tr.dataset.offload !== '1') return false;
+      const n = need(tr, users);
+      if (n === null || n > cap) return false;
+      return true;
+    });
+    const visible = new Set(shown);
+
+    for (const tr of rows) {
+      tr.style.display = visible.has(tr) ? '' : 'none';
+      const needCell = tr.querySelector<HTMLElement>('[data-need-cell]');
+      const text = needCell?.firstChild;
+      if (text) {
+        const n = need(tr, users);
+        text.nodeValue = n === null ? '—' : `${n} GB`;
+      }
+    }
+
+    if (count) count.textContent = `${shown.length} models`;
+    if (cov) {
+      const withQ = shown.filter((tr) => tr.dataset.quant === '1').length;
+      cov.textContent = `${withQ} of ${shown.length}`;
+    }
+  }
+
+  // Pagination links are static build output; carry the current filter query
+  // onto them so walking the pages does not silently drop a shared state.
+  function updatePageLinks(): void {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-worth-page]')) {
+      const url = new URL(link.href);
+      url.search = window.location.search;
+      link.href = url.toString();
+    }
+  }
+
+  function applyUrlState(): void {
+    applyControls(stateFromUrl());
+    render();
+    updatePageLinks();
+  }
+
+  document.querySelector('[data-worth-controls]')?.addEventListener('change', () => {
+    writeUrlFromControls();
+    render();
+  });
+  window.addEventListener('popstate', applyUrlState);
+
+  const copyLink = document.querySelector<HTMLButtonElement>('[data-copy-link]');
+  copyLink?.addEventListener('click', async () => {
+    const original = copyLink.textContent;
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      copyLink.textContent = 'Copied';
+    } catch {
+      copyLink.textContent = 'Copy failed';
+    }
+    window.setTimeout(() => { copyLink.textContent = original; }, 1500);
+  });
+
+  applyUrlState();
+</script>
