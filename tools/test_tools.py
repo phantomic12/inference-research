@@ -3166,6 +3166,96 @@ class TestMachineSpec(unittest.TestCase):
                                delta=1.0)
 
 
+class TestRigDollars(unittest.TestCase):
+    """A rig comparison that admits unusable builds is worse than no answer."""
+
+    @staticmethod
+    def _mod():
+        import importlib.util
+
+        for name in ("machine_spec", "rig_dollars"):
+            spec = importlib.util.spec_from_file_location(name, TOOLS / f"{name}.py")
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules[name] = mod
+            spec.loader.exec_module(mod)
+        return sys.modules["rig_dollars"]
+
+    @staticmethod
+    def _model():
+        return {"id": "m", "name": "M", "params_b": 8.0, "active_params_b": 8.0,
+                "architecture": "dense", "kv_bytes": 147456}
+
+    def test_host_cost_is_charged_on_every_build(self):
+        """A bare card price is not a rig price."""
+        m = self._mod()
+        accs = {"a": {"id": "a", "name": "A", "architecture": "gfx906",
+                      "vram_gb": 32, "memory_bandwidth_gbps": 1024, "tdp_w": 300,
+                      "form_factors": ["pcie"]}}
+        prices = {"a": {"price": 300.0, "supply_id": "s", "channel": "ebay"}}
+        rigs, _ = m.build_rigs(self._model(), "q4_k_m", 8192, 1, accs, prices, None)
+        self.assertTrue(rigs)
+        self.assertGreater(rigs[0]["total_usd"], 300.0,
+                           "host cost was not added to the card price")
+        self.assertGreater(rigs[0]["host_usd"], 0)
+
+    def test_rack_scale_records_are_not_rigs(self):
+        """A CloudMatrix supernode was appearing as a 49 TB 'card'."""
+        m = self._mod()
+        accs = {"cm": {"id": "huawei-cm384", "name": "Huawei CloudMatrix 384 (CM384) supernode",
+                       "architecture": "ascend", "vram_gb": 49152,
+                       "memory_bandwidth_gbps": 3000, "tdp_w": 500000,
+                       "form_factors": ["custom"]}}
+        prices = {"cm": {"price": 8000000.0, "supply_id": "s", "channel": "none"}}
+        rigs, _ = m.build_rigs(self._model(), "q4_k_m", 8192, 1, accs, prices, None)
+        self.assertEqual(rigs, [], "a rack-scale supernode was treated as a rig")
+
+    def test_a_rig_above_a_circuit_is_excluded(self):
+        """Past ~3.5 kW this is not a homelab build and is not comparable."""
+        m = self._mod()
+        accs = {"hot": {"id": "hot", "name": "Hot", "architecture": "gfx906",
+                        "vram_gb": 80, "memory_bandwidth_gbps": 2000, "tdp_w": 2000,
+                        "form_factors": ["pcie"]}}
+        prices = {"hot": {"price": 5000.0, "supply_id": "s", "channel": "x"}}
+        rigs, _ = m.build_rigs(self._model(), "q4_k_m", 8192, 1, accs, prices, None)
+        for r in rigs:
+            self.assertLessEqual(r["build_w"], 3500)
+
+    def test_fit_is_a_gate_not_a_score(self):
+        """A cheap rig that cannot hold the model must not be on the frontier."""
+        m = self._mod()
+        accs = {"tiny": {"id": "tiny", "name": "Tiny", "architecture": "gfx906",
+                         "vram_gb": 8, "memory_bandwidth_gbps": 400, "tdp_w": 75,
+                         "form_factors": ["pcie"]}}
+        prices = {"tiny": {"price": 50.0, "supply_id": "s", "channel": "x"}}
+        rigs, env = m.build_rigs(self._model(), "q4_k_m", 32768, 1, accs, prices, None)
+        # 8 GB cannot hold an 8B model at 32K; whatever survives must fit.
+        for r in rigs:
+            self.assertGreaterEqual(r["total_vram_gib"], env["total_gib"])
+
+    def test_pareto_keeps_both_cheap_and_fast(self):
+        """Dominated means worse on BOTH axes; cheap-and-slow may still be useful."""
+        m = self._mod()
+        rigs = [
+            {"name": "cheap", "total_usd": 500, "est_decode_tok_s": 100},
+            {"name": "mid",   "total_usd": 1000, "est_decode_tok_s": 300},
+            {"name": "dear",  "total_usd": 2000, "est_decode_tok_s": 500},
+            {"name": "bad",   "total_usd": 3000, "est_decode_tok_s": 150},
+        ]
+        front = m.pareto(rigs)
+        names = {r["name"] for r in front}
+        self.assertNotIn("bad", names, "a strictly dominated rig survived")
+        self.assertIn("mid", names)
+
+    def test_no_dp4a_rigs_never_reach_the_frontier(self):
+        m = self._mod()
+        rigs = [
+            {"name": "k80", "total_usd": 500, "est_decode_tok_s": 999, "alu_bound": True},
+            {"name": "ok",  "total_usd": 900, "est_decode_tok_s": 100, "alu_bound": False},
+        ]
+        front = m.pareto(rigs)
+        self.assertNotIn("k80", {r["name"] for r in front})
+
+
 class TestResweepReportDedupe(unittest.TestCase):
     """The watchdog must not re-report a row that is already in the catalog.
 
