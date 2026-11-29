@@ -45,6 +45,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -183,7 +184,19 @@ def purchase_prices(supplies):
             # An accessory priced FOR a card is not the card.
             continue
         aid = acols[0]
+        # What KIND of number is this? A completed US sale is evidence of what a
+        # card actually costs; an asking price is a seller's opening position.
+        # Measured on this repo's own records, asking prices ran 25-67% BELOW the
+        # sold median for the same accelerator, because the cheapest listing on a
+        # page is usually a smaller-VRAM variant of the same family. Prefer real
+        # transactions, and never let a cheaper asking price win on price alone.
+        m_cls = re.search(r"PRICE CLASS:\s*([A-Z_-]+)", r.get("price_basis") or "")
+        pcls = (m_cls.group(1) if m_cls else "").upper()
+        is_sold = (pcls.startswith("SOLD") or "sold median" in (r.get("name") or "").lower()
+                   or "soldmedian" in str(r.get("id") or "").lower())
         cand = {"price": float(r["price_usd"]), "supply_id": sid,
+                "price_class": ("sold-median" if is_sold else (pcls.lower() or "unlabeled")),
+                "observed": r.get("updated"),
                 "channel": (r.get("channels") or [None])[0],
                 "availability": r.get("availability"),
                 "notes": (r.get("name") or "")[:120],
@@ -201,8 +214,17 @@ def purchase_prices(supplies):
                     or "bare" in name_l or "bare" in basis_l
                     or "no carrier" in basis_l):
                 cand["needs_carrier"] = True
-        if aid not in prices or cand["price"] < prices[aid]["price"]:
+        prev = prices.get(aid)
+        if prev is None:
             prices[aid] = cand
+        elif is_sold and not prev.get("_sold"):
+            # A transaction replaces an asking price even when it is dearer --
+            # that is the entire point of refreshing against sold data.
+            prices[aid] = cand
+        elif is_sold == bool(prev.get("_sold")) and cand["price"] < prev["price"]:
+            prices[aid] = cand
+        if prices[aid] is cand:
+            prices[aid]["_sold"] = is_sold
 
     # Complete any bare-module price with the cheapest carrier on record, so a
     # SXM2 build is priced as something a person can actually install.

@@ -56,6 +56,13 @@ HOST_NOTE = ("stated assumption: used 1P/desktop chassis with CPU, 64 GB RAM, "
 
 MAX_CARDS = 8
 
+# A used-accelerator price is a perishable good. The catalog sat 5-8 weeks stale
+# once and every frontline card had moved 25-67%; the tool kept printing the old
+# answer with no warning at all, which is worse than printing nothing. Sold-price
+# series are quoted with an as-of date, so staleness is measurable rather than
+# a matter of opinion.
+STALE_DAYS = 21
+
 # Records that are not a single buyable rig. Rack-scale supernodes are priced per
 # accelerator off a total system price, so treating one as a card produces absurd
 # rows (a CloudMatrix 384 appeared as a 49 TB "card" with a 559 kW build). A
@@ -193,7 +200,25 @@ def pareto(rigs, key_cost="usd_per_tok_s", key_benefit="est_decode_tok_s"):
     return front
 
 
-def render(model, env, front, excluded, req, host):
+def staleness(prices, as_of=None):
+    """Age of the price evidence behind each rig, and a loud warning if old."""
+    import datetime as _dt
+    as_of = as_of or _dt.date.today()
+    ages = []
+    for aid, p in prices.items():
+        d = p.get("observed")
+        if not d:
+            continue
+        try:
+            age = (as_of - _dt.date.fromisoformat(str(d)[:10])).days
+        except Exception:
+            continue
+        ages.append((age, aid, str(d)[:10], p.get("price_class")))
+    ages.sort(reverse=True)
+    return ages
+
+
+def render(model, env, front, excluded, req, host, ages=None):
     L = []
     name = model.get("name")
     L.append(f"Best rig per dollar: {name}")
@@ -226,6 +251,18 @@ def render(model, env, front, excluded, req, host):
         L.append(f"  PCIe host assumed ${HOST_PCIE_USD:,.0f}; OAM/SXM "
                  f"${HOST_OAM_USD:,.0f} (baseboard is the scarce part).")
     L.append(f"  tok/s = roofline x {ms.ROOFLINE_EFFICIENCY} measured efficiency.")
+    if ages:
+        stale = [a for a in ages if a[0] > STALE_DAYS]
+        newest = min(ages)[0] if ages else None
+        L.append("")
+        if stale:
+            L.append(f"  !! PRICE STALENESS: {len(stale)} of {len(ages)} priced cards are")
+            L.append(f"     older than {STALE_DAYS} days. Oldest {stale[0][0]} days "
+                     f"({stale[0][1]}, observed {stale[0][2]}).")
+            L.append("     Used-accelerator prices moved 25-67% in a 6-week gap on this")
+            L.append("     repo once. Treat these figures as a floor, not a quote.")
+        else:
+            L.append(f"  Prices: newest evidence {newest} days old (limit {STALE_DAYS}).")
     if excluded:
         L.append(f"  {len(excluded)} rig(s) excluded: cannot run the model, or no dp4a.")
     return "\n".join(L)
@@ -332,7 +369,7 @@ def main(argv=None):
         print(json.dumps({"model": rec["id"], "envelope": env, "frontier": front,
                           "excluded": excluded[:10]}, indent=2))
     else:
-        print(render(rec, env, front, excluded, req, host))
+        print(render(rec, env, front, excluded, req, host, staleness(prices)))
     return 0
 
 

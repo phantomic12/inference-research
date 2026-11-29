@@ -3256,6 +3256,97 @@ class TestRigDollars(unittest.TestCase):
         self.assertNotIn("k80", {r["name"] for r in front})
 
 
+class TestPriceClassPrecedence(unittest.TestCase):
+    """Asking prices and sold prices are different evidence and must not mix freely.
+
+    Measured on this repo's own records: every frontline card's asking price sat
+    25-67% below its US eBay sold median, because the cheapest listing on a page
+    is usually a smaller-VRAM variant of the same family. A tool that takes the
+    minimum of both quotes is not conservative, it is systematically optimistic.
+    """
+
+    @staticmethod
+    def _mod():
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "machine_spec", TOOLS / "machine_spec.py")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["machine_spec"] = mod
+        spec.loader.exec_module(mod)
+        return mod
+
+    @staticmethod
+    def _rec(sid, accel, price, cls, updated="2026-11-27"):
+        return {"id": sid, "name": f"{accel} {cls}", "kind": "used-market",
+                "accelerator_ids": [accel], "price_usd": price,
+                "price_basis": f"PRICE CLASS: {cls} - observed.", "updated": updated,
+                "channels": ["ebay"], "availability": "in-stock"}
+
+    def test_sold_median_beats_a_cheaper_asking_price(self):
+        m = self._mod()
+        supplies = {
+            "ask": self._rec("ask", "mi60", 268.0, "ASKING", "2026-10-19"),
+            "sold": self._rec("sold", "mi60", 680.0, "SOLD MEDIAN"),
+        }
+        got = m.purchase_prices(supplies)["mi60"]
+        self.assertEqual(got["supply_id"], "sold")
+        self.assertEqual(got["price"], 680.0)
+
+    def test_price_class_is_carried_through(self):
+        m = self._mod()
+        supplies = {"sold": self._rec("sold", "p100", 212.0, "SOLD MEDIAN")}
+        got = m.purchase_prices(supplies)["p100"]
+        self.assertEqual(got["price_class"], "sold-median")
+        self.assertEqual(got["observed"], "2026-11-27")
+
+    def test_cheapest_wins_among_equals(self):
+        """Within one class, cheapest is still right."""
+        m = self._mod()
+        supplies = {
+            "a": self._rec("a", "p100", 240.0, "SOLD MEDIAN"),
+            "b": self._rec("b", "p100", 212.0, "SOLD MEDIAN"),
+        }
+        self.assertEqual(m.purchase_prices(supplies)["p100"]["price"], 212.0)
+
+
+class TestPriceStaleness(unittest.TestCase):
+    """A stale price printed without warning is worse than no price."""
+
+    @staticmethod
+    def _mod():
+        import importlib.util
+
+        for name in ("machine_spec", "rig_dollars"):
+            spec = importlib.util.spec_from_file_location(name, TOOLS / f"{name}.py")
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules[name] = mod
+            spec.loader.exec_module(mod)
+        return sys.modules["rig_dollars"]
+
+    def test_old_evidence_is_flagged(self):
+        import datetime as dt
+
+        m = self._mod()
+        prices = {"x": {"observed": "2026-10-04", "price": 1.0}}
+        ages = m.staleness(prices, as_of=dt.date(2026, 11, 29))
+        self.assertEqual(ages[0][0], 56)
+        self.assertGreater(ages[0][0], m.STALE_DAYS)
+
+    def test_fresh_evidence_passes(self):
+        import datetime as dt
+
+        m = self._mod()
+        prices = {"x": {"observed": "2026-11-27", "price": 1.0}}
+        ages = m.staleness(prices, as_of=dt.date(2026, 11, 29))
+        self.assertLessEqual(ages[0][0], m.STALE_DAYS)
+
+    def test_records_without_dates_do_not_crash(self):
+        m = self._mod()
+        ages = m.staleness({"x": {"price": 1.0}})
+        self.assertEqual(ages, [])
+
+
 class TestResweepReportDedupe(unittest.TestCase):
     """The watchdog must not re-report a row that is already in the catalog.
 
