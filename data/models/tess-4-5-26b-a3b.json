@@ -1,0 +1,65 @@
+{
+  "id": "tess-4-5-26b-a3b",
+  "type": "model",
+  "name": "Tess-4.5-26B-A3B",
+  "family": "inkling",
+  "vendor": "migtissera",
+  "release_year": 2026,
+  "architecture": "moe",
+  "task": "text-generation",
+  "params_b": 26.389,
+  "active_params_b": 3.4,
+  "num_experts": 128,
+  "experts_per_token": 8,
+  "shared_expert": false,
+  "hidden_size": 2304,
+  "num_layers": 24,
+  "num_kv_heads": 8,
+  "head_dim": 128,
+  "gqa_ratio": 3.0,
+  "max_position_embeddings": 1048576,
+  "context_scaling": "Inherited unchanged from thinkingmachines/Inkling-2-Mini (config.json max_position_embeddings 1048576). This derivative does not publish a context-extension recipe of its own.",
+  "context_scaling_method": "native",
+  "activation": "silu",
+  "attention_variant": "hybrid: 20 of 24 layers are sliding-window attention (sliding_window_size 1024), 4 layers are global (local_layer_ids lists the 20 local layers); GQA 24 Q / 8 KV heads at head_dim 128",
+  "layer_types": [],
+  "attention_layer_indices": [
+    5,
+    11,
+    17,
+    23
+  ],
+  "kv_cache_bytes_per_token": 16384,
+  "flops_per_token_active": 6800000000.0,
+  "open_weights": true,
+  "license": "apache-2.0",
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "derivative_kind": "finetune",
+  "notes": "ADDED 2026-11-29 from the sweep's derivative pass (HF base_model reverse query on thinkingmachines/Inkling-2-Mini, the catalog's 26.4B-A3.4B base; this was the most-liked true fine-tune of it). NOT a repack: config.json is Inkling2LoopForConditionalGeneration / model_type inkling2_loop, same 24 layers, 128 experts top-8, 1,048,576 context, but the checkpoint is a merged NVFP4/MXFP8-expert post-train with a bundled DSpark speculator, so it is a finetune with its own serving recipe, not a quant of the base. PARAMS: HF safetensors total 26,388,646,440, so params_b 26.389 on the API count - identical to models/inkling-2-mini (26.388 after rounding), as expected for a full-weight fine-tune. active_params_b 3.4 is the card's own '3.4B unique active parameters per token, of 26.4B total (5.4B effective across 3 loop passes)' - the 3.4B is the per-visit active count, the 5.4B is the card's sum over the 3 loop passes; the catalog field takes the per-token figure to stay comparable with inkling-2-mini, whose 3.4 is the same number. flops_per_token_active = 2 x 3.4e9 = 6.8e9 is the schema one-pass approximation and therefore an UNDERCOUNT for this architecture, which runs 48 layer visits per token (the middle 12 of 24 layers three times). HARDWARE GATE: passes - active 3.4B is far under the 40B ceiling and 26.389 x 0.5 GiB = ~13 GiB at 4-bit, under the 128 GiB budget; the card states 20.2 GB merged and a 17.6 GB NVFP4 GGUF for a 24 GB 4090 / 32 GB Mac. KV: only the 4 global layers (indices 5, 11, 17, 23) hold an unbounded per-token cache; 4 x 2 (K+V) x 8 kv heads x 128 head_dim x 2 bytes = 16,384 B/token at BF16, same as the base. The 20 sliding-window layers are bounded at sliding_window_size 1024, so they cost a constant per sequence and are excluded, on the same basis as a linear-attention state.\n\nEVIDENCE AND WHAT IT LOSES: the qualifying row is SWE-Bench Pro v2 Hard, 82.4% (42/51 tasks) against the base's 77.9% in the card's own side-by-side table - +4.5 points with 3.43M output tokens and every resolved patch re-graded in a fresh sandbox. That 82.4 would be the highest SWE-bench Pro v2 (Hard) figure in the catalog, above models/inkling-2-mini 77.9; but the base column is the BASE MODEL CARD's published number, not a bf16 re-run by the fine-tuner, and Tess was measured at reasoning_effort xhigh while the base card's 77.9 is at Inkling's default effort - so the +4.5 conflates the fine-tune with a test-time-compute difference and must not be read as a clean post-training delta. The second row, LongBench v2 at 1M context, is 67.2 vs 66.9 - a 0.3-point difference on 503 questions, i.e. level, and it is recorded as evidence of NO degradation at 1M rather than as a win. The card's BenchLocal pack scores (122/150 pass@1, 81.3%) and the 54-tool behaviour probes print NO base column in the same table (only a dense Tess-4.5-27B sibling row), so they are not evidence rows and are not recorded. Nothing here shows a loss against a catalog model on a shared test except that the base is stronger on the base's own agentic suite: Tess's 82.4 is on the 51-task hard split, and models/qwen3-8-27b's SWE-bench Pro 61.7 is a different (non-hard-51) variant, so the two are not comparable and no win over Qwen3.8 is claimed. Licence apache-2.0, repo created 2026-11-27.",
+  "status": "verified",
+  "confidence": 0.5,
+  "updated": "2026-11-29",
+  "sources": [
+    "hf-migtissera-tess-4-5-26b-a3b"
+  ],
+  "benchmarks": [
+    {
+      "name": "SWE-Bench Pro v2 Hard",
+      "score": 82.4,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-migtissera-tess-4-5-26b-a3b",
+      "vendor_claim": true,
+      "config": "Card table 'Brilliant.': Tess-4.5-26B-A3B 82.4% (42/51 tasks) vs 'Inkling 2 Mini (card)' 77.9%. Tess run at reasoning_effort=xhigh, Scale's locked 51-task hard split, 3.43M output tokens, all 42 resolved patches reproduced on a pristine fresh-sandbox re-grade. BASE COLUMN IS THE BASE CARD'S OWN PUBLISHED NUMBER, not a re-run and not a quant: the base was not executed by the fine-tuner. Harness for the Tess column is Scale's locked protocol as described on the card; no shot count or grader script is printed for either column."
+    },
+    {
+      "name": "LongBench v2",
+      "score": 67.2,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-migtissera-tess-4-5-26b-a3b",
+      "vendor_claim": true,
+      "config": "Card table: Tess-4.5-26B-A3B 67.2% (338/503 questions at 1M context) vs 'Inkling 2 Mini (card)' 66.9%. Per-length split printed: short 71.1, medium 63.3, long 68.5. BASE COLUMN IS THE BASE CARD'S PUBLISHED NUMBER, not a bf16 re-run by the fine-tuner; no quant involved. Harness/grader not printed for either column."
+    }
+  ]
+}
