@@ -19,7 +19,33 @@ fi
 # rc 10 = new rows to review. Produce the list.
 if [ "$RC" -eq 10 ]; then
   python3 - <<'PY'
-import json, pathlib
+import json, pathlib, sys
+
+sys.path.insert(0, 'tools')
+from benchmark_names import canonical as _canon
+
+
+def _bkey(name):
+    """Canonical spelling when known, else the raw name, so dedupe is stable.
+
+    canonical() returns None for a benchmark it has never seen, which is the
+    normal case for a genuinely new row -- that must fall back to the raw name
+    rather than crash the watchdog.
+    """
+    return (_canon(name or '') or (name or '')).lower()
+
+
+def _hkey(harness):
+    """Normalize harness for comparison.
+
+    A catalog row leaves harness unset when the measurement used no special
+    scaffold, and the sweep writes the literal string 'as listed' for exactly the
+    same case. Comparing '' against 'as listed' makes every already-stored row
+    look new on every run, which is how this watchdog reported deepseek-v3-2's
+    BrowseComp-Plus twice.
+    """
+    return (harness or 'as listed').strip().lower()
+
 
 cat = pathlib.Path('data/models')
 have = set()
@@ -30,8 +56,11 @@ for p in cat.glob('*.json'):
         continue
     for b in rec.get('benchmarks') or []:
         if b.get('vendor_claim') is False:
-            have.add((rec.get('id'), (b.get('name') or '').lower(),
-                      (b.get('harness') or '').lower()))
+            # Canonical, not raw: the sweep reports whatever spelling the
+            # leaderboard uses, so "BrowseComp Plus" vs the catalog's
+            # "BrowseComp-Plus" made an already-stored row look new every run.
+            have.add((rec.get('id'), _bkey(b.get('name')),
+                      _hkey(b.get('harness'))))
 
 KNOWN_SOURCES = {p.stem for p in pathlib.Path('data/sources').glob('*.json')}
 
@@ -42,7 +71,8 @@ dec = pathlib.Path('cache/thirdparty/declined.json')
 if dec.exists():
     try:
         for d in json.loads(dec.read_text()).get('declined') or []:
-            declined.add((d.get('slug'), (d.get('benchmark') or '').lower(), (d.get('source') or '')))
+            declined.add((d.get('slug'), _bkey(d.get('benchmark')),
+                          (d.get('source') or '')))
     except Exception:
         pass
 new, unminted = [], set()
@@ -59,11 +89,12 @@ for name in ('part-a.json', 'part-b.json'):
         for r in rows:
             if not isinstance(r, dict):
                 continue
-            key = (m.get('slug'), (r.get('name') or '').lower(), (r.get('harness') or '').lower())
+            key = (m.get('slug'), _bkey(r.get('name')),
+                   _hkey(r.get('harness')))
             if key in have:
                 continue
             src = r.get('source') or ''
-            if (m.get('slug'), (r.get('name') or '').lower(), src) in declined:
+            if (m.get('slug'), _bkey(r.get('name')), src) in declined:
                 continue
             if src and src not in KNOWN_SOURCES:
                 unminted.add(src)

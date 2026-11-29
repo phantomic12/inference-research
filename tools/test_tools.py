@@ -3053,6 +3053,66 @@ class TestSourceUrlShape(unittest.TestCase):
         self.assertEqual([], bad, "unfetchable source URLs committed")
 
 
+class TestResweepReportDedupe(unittest.TestCase):
+    """The watchdog must not re-report a row that is already in the catalog.
+
+    It compares the sweep's payload against stored independent rows. Both
+    spellings and the unset-harness case differ in practice: a leaderboard writes
+    "BrowseComp Plus" (space) where the catalog stores "BrowseComp-Plus" (hyphen),
+    and a catalog row leaves harness unset where the sweep writes "as listed".
+    Either mismatch makes an already-applied row look new on every weekly run.
+    """
+
+    BLOCK = re.compile(r"python3 - <<'PY'\n(.*?)\nPY\n", re.S)
+
+    def _run(self, catalog_rows, sweep_rows, declined=()):
+        block = self.BLOCK.search((ROOT / "tools" / "resweep_report.sh").read_text()).group(1)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for sub in ("data/models", "data/sources", "cache/thirdparty", "tools"):
+                (root / sub).mkdir(parents=True)
+            shutil.copy(ROOT / "tools" / "benchmark_names.py", root / "tools" / "benchmark_names.py")
+            (root / "data/models/m.json").write_text(json.dumps({"id": "m", "benchmarks": catalog_rows}))
+            (root / "data/sources/leaderboard-x.json").write_text("{}")
+            (root / "cache/thirdparty/part-a.json").write_text(
+                json.dumps({"models": [{"slug": "m", "benchmarks": sweep_rows}]}))
+            (root / "cache/thirdparty/declined.json").write_text(
+                json.dumps({"declined": list(declined)}))
+            (root / "blk.py").write_text(block)
+            return subprocess.run([sys.executable, "blk.py"], cwd=root,
+                                  capture_output=True, text=True)
+
+    def test_hyphen_and_space_spellings_are_the_same_row(self):
+        cat = [{"name": "BrowseComp-Plus", "score": 36.0,
+                "source": "leaderboard-x", "vendor_claim": False}]
+        sweep = [{"name": "BrowseComp Plus", "score": 36.0,
+                  "source": "leaderboard-x", "harness": "as listed"}]
+        out = self._run(cat, sweep).stdout
+        self.assertNotIn("BrowseComp", out,
+                         f"an already-stored row was reported as new:\n{out}")
+
+    def test_unset_harness_matches_as_listed(self):
+        cat = [{"name": "tau2-bench Airline", "score": 56.0,
+                "source": "leaderboard-x", "vendor_claim": False}]
+        sweep = [{"name": "tau2-bench Airline", "score": 56.0,
+                  "source": "leaderboard-x", "harness": "as listed"}]
+        out = self._run(cat, sweep).stdout
+        self.assertNotIn("tau2-bench", out,
+                         f"unset harness did not match 'as listed':\n{out}")
+
+    def test_a_genuinely_new_row_is_still_reported(self):
+        """Suppressing duplicates must not suppress discovery."""
+        cat = [{"name": "BrowseComp-Plus", "score": 36.0,
+                "source": "leaderboard-x", "vendor_claim": False}]
+        sweep = [{"name": "BrowseComp Plus", "score": 36.0,
+                  "source": "leaderboard-x", "harness": "as listed"},
+                 {"name": "GAIA-2", "score": 61.5,
+                  "source": "leaderboard-x", "harness": "as listed"}]
+        out = self._run(cat, sweep).stdout
+        self.assertIn("GAIA-2", out, f"a new row was swallowed:\n{out}")
+        self.assertNotIn("BrowseComp", out, f"duplicate leaked through:\n{out}")
+
+
 class TestCacheProvenanceBoundary(unittest.TestCase):
     """The tracked/ignored boundary must keep evidence readable and hide scratch."""
 
