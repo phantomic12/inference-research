@@ -419,6 +419,12 @@ def audit_rows(rows, *, sources_dir: Path = SOURCES, fetcher=None) -> list[dict]
                 result = {**base, "status": cmp["status"], "detail": kind,
                           "matched_interpretation": cmp["matched_interpretation"],
                           "snippet": cmp["snippet"]}
+                # Carry the reason a row could not be confirmed. Without it every
+                # unverifiable row reports only "text", and 188 of them look alike:
+                # an unreadable source, a table whose header is cut off, and a
+                # number that is simply absent become indistinguishable.
+                if cmp.get("detail_note"):
+                    result["detail_note"] = cmp["detail_note"]
         results.append(result)
     return results
 
