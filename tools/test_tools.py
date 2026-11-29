@@ -3274,6 +3274,17 @@ class TestAuditAgenticRows(unittest.TestCase):
         import audit_agentic_rows as a  # noqa: PLC0415
         return a
 
+    def test_a_javascript_shell_is_unverifiable_not_a_mismatch(self):
+        """A stub page is a fetch problem, not evidence the row is wrong.
+
+        docs.claude.com serves a 143-byte <div id="root"> that fetches with a 200
+        and contains nothing; blaming the row would have counted 89 unreadable
+        pages as data errors.
+        """
+        a = self._mod()
+        shell = '<html><body><div id="root"></div><script src="/app.js"></script></body></html>'
+        self.assertLess(len(a.visible_text(shell).strip()), a._MIN_READABLE_CHARS)
+
     def test_a_number_far_from_its_benchmark_name_is_not_a_pass(self):
         """The regression that let a fabricated row through.
 

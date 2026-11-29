@@ -131,6 +131,14 @@ def fetch_source(url: str, *, attempts: int = ATTEMPTS, timeout: int = TIMEOUT,
                 kind = "text"
             if not text.strip():
                 raise FetchError("source fetched but no text could be extracted")
+            # A 143-byte <div id="root"> shell fetches successfully and contains
+            # no content. Retrying will not help and calling the rows MISMATCH
+            # blames them for the site's client-side rendering, so fail the fetch
+            # as unreadable -- which the caller already reports as UNVERIFIABLE.
+            if kind == "text" and len(visible_text(text).strip()) < _MIN_READABLE_CHARS:
+                raise FetchError(
+                    f"source returned only {len(visible_text(text).strip())} characters of "
+                    "text (JavaScript shell or stub), so it could not be read")
             return text, kind
         except FetchError as exc:
             # empty PDF text is a permanent property of the document
@@ -252,6 +260,14 @@ def _benchmark_anchor(benchmark: str | None) -> str | None:
     return max(parts, key=len).lower()
 
 
+# A source page with less visible text than this is a JavaScript shell, a cookie
+# wall, or a redirect stub: fetching succeeded and returned no content. Reporting
+# that as MISMATCH blames the row for the source's rendering strategy, and 89
+# rows were "mismatched" this way while the pages were 143-byte <div id="root">
+# documents. Below this floor the honest answer is "could not read it".
+_MIN_READABLE_CHARS = 200
+
+
 def compare(text: str, score: float, scale: float | None = 100,
             benchmark: str | None = None) -> dict:
     """Pure, network-free core: does the fetched text contain this score?
@@ -266,13 +282,13 @@ def compare(text: str, score: float, scale: float | None = 100,
     leaderboard cell keeps its score adjacent to what it measured.
     """
     text = visible_text(text)
-    found = [(float(m.group(0)), m.start(), m.end()) for m in _NUMBER.finditer(text)]
     result = {
         "score": float(score),
         "candidates": score_candidates(score, scale),
         "matched_interpretation": None,
         "snippet": "",
     }
+    found = [(float(m.group(0)), m.start(), m.end()) for m in _NUMBER.finditer(text)]
     anchor = _benchmark_anchor(benchmark)
     anchor_pos = [m.start() for m in re.finditer(re.escape(anchor), text, re.I)] if anchor else []
 
