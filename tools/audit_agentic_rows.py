@@ -73,7 +73,10 @@ TIMEOUT = 30
 
 # Number tokens, not substrings: "170.2" must not be read as containing 70.2.
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
-_TOL_ABS = 0.0051   # half a point when the source prints the score as a fraction
+# Half a point of rounding when the source prints the score as a fraction. This
+# must stay small: a stored 99.9 rescales to 0.999, and a loose 0.0051 tolerance
+# lets any stray "1.0" or "1" on the page satisfy a 99.9 row.
+_TOL_ABS = 0.0005
 _TOL_REL = 0.002    # 0.2% when the source prints it on the row's own scale
 
 PASS, MISMATCH, UNVERIFIABLE = "PASS", "MISMATCH", "UNVERIFIABLE"
@@ -210,10 +213,22 @@ def score_candidates(score: float, scale: float | None = 100) -> list[dict]:
 
 
 def _close(a: float, b: float) -> bool:
+    """Are these the same published number, allowing for rounding?
+
+    The tolerance has to scale with the magnitude to survive rounding (59.1 vs
+    59.10) but must not scale so far that it invents matches: a stored 99.9 also
+    produces the candidate 0.999, and a 0.2% relative window accepts a bare "1.0"
+    as that candidate. Numbers below 10 are therefore held to three decimal
+    places, which is the precision a fraction-of-1 score is published at.
+    """
     diff = abs(a - b)
     if diff <= _TOL_ABS:
         return True
     magnitude = max(abs(a), abs(b))
+    if magnitude < 10:
+        # A fraction-of-1 score prints 2-4 decimals; anything coarser is a
+        # different number that happens to be nearby.
+        return diff <= 0.00051
     return magnitude > 0 and diff / magnitude <= _TOL_REL
 
 
@@ -232,14 +247,22 @@ def visible_text(html: str) -> str:
                   flags=re.S | re.I)
     # Turn cell/row boundaries into separators so "79.7</td><td>" does not glue
     # two numbers into one token.
-    html = re.sub(r"</(td|th|tr|li|p|div|h\d)>", " | ", html, flags=re.I)
+    # Row ends become newlines and cell ends become separators, so a table row
+    # stays one retrievable unit after whitespace is collapsed. Without this the
+    # whole document is a single line and "is the score in the model's row?" is
+    # unanswerable -- which is exactly the check that catches a number borrowed
+    # from a neighbouring column.
+    html = re.sub(r"</tr>", "\n", html, flags=re.I)
+    html = re.sub(r"</(td|th|li|p|div|h\d)>", " | ", html, flags=re.I)
     # Remove every remaining tag (this also removes attribute values).
     html = re.sub(r"<[^>]+>", " ", html)
     # Decode the entities that commonly wrap table content, then normalise space.
     for ent, ch in (("&nbsp;", " "), ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"),
                     ("&#39;", "'"), ("&quot;", '"')):
         html = html.replace(ent, ch)
-    return re.sub(r"\s+", " ", html)
+    # Collapse runs of spaces/tabs but keep the row newlines introduced above.
+    html = re.sub(r"[^\S\n]+", " ", html)
+    return re.sub(r" *\n *", "\n", html)
 
 
 # How far a number may sit from its benchmark's name and still be "the score for
@@ -293,9 +316,25 @@ def compare(text: str, score: float, scale: float | None = 100,
     anchor_pos = [m.start() for m in re.finditer(re.escape(anchor), text, re.I)] if anchor else []
 
     def near_anchor(start: int, end: int) -> bool:
+        """Is this number in the same table row as the benchmark's name?
+
+        A markdown table row like "| Open-Mixtral-8x22b | 73.47 | 76.14 | 79.12 |
+        79.14 |" puts the name and its score thousands of characters apart once
+        every column is rendered, so a proximity window either misses the real
+        match (400 chars) or reaches unrelated numbers (whole page). Row equality
+        is the property that actually holds: a score belongs to the row that names
+        the model and the benchmark.
+        """
         if not anchor_pos:
             return False
-        return any(abs(start - p) <= _SCORE_WINDOW for p in anchor_pos)
+        for p in anchor_pos:
+            line_start = text.rfind("\n", 0, p) + 1
+            line_end = text.find("\n", p)
+            if line_end == -1:
+                line_end = len(text)
+            if line_start <= start and end <= line_end:
+                return True
+        return False
 
     fallback = None
     for cand in result["candidates"]:
@@ -312,6 +351,14 @@ def compare(text: str, score: float, scale: float | None = 100,
             # number was found somewhere other than beside its own benchmark name.
             if fallback is None:
                 fallback = {**hit, "detail_note": "number found, but not near the benchmark name"}
+    if fallback is not None and anchor_pos:
+        # The number exists but not beside the benchmark's name. In a wide
+        # comparison table the benchmark is the column header and the score sits
+        # thousands of characters away from it, so this audit cannot confirm the
+        # pairing without knowing the column order. That is a job for a human
+        # reading the snippet, not a data error to report as MISMATCH.
+        return {**fallback, "status": UNVERIFIABLE,
+                "detail_note": "number found, but not beside the benchmark name; a human must read the table"}
     if fallback is not None and not anchor_pos:
         # The source never names the benchmark (an image-only table, a URL that
         # serves a landing page). A bare number on such a page is not evidence that
@@ -320,10 +367,6 @@ def compare(text: str, score: float, scale: float | None = 100,
         # unverifiable and hand the snippet to a human.
         return {**fallback, "status": UNVERIFIABLE,
                 "detail_note": "number found, but the source text never names the benchmark"}
-    if fallback is not None:
-        return {**result, "status": MISMATCH,
-                "snippet": fallback["snippet"],
-                "detail_note": "number appears on the page but not near the benchmark name"}
     return {**result, "status": MISMATCH}
 
 

@@ -3303,10 +3303,18 @@ class TestAuditAgenticRows(unittest.TestCase):
                 "<td>59.1%</td></tr></table>")
         self.assertEqual(a.compare(page, 59.1, 100, "BFCL")["status"], a.PASS)
 
-    def test_a_number_beyond_the_window_is_not_a_pass(self):
+    def test_a_number_beyond_the_window_is_unverifiable(self):
+        """Far from the name it cannot be confirmed -- but it is not an error.
+
+        A wide comparison table names the benchmark in a column header and puts
+        the score thousands of characters away. The number is real, the pairing is
+        unproven, so this must land in the human-review bucket rather than be
+        reported as a wrong number.
+        """
         a = self._mod()
-        page = "<td>BrowseComp</td>" + ("<td>x</td>" * 200) + "<td>0.55%</td>"
-        self.assertNotEqual(a.compare(page, 0.55, 100, "BrowseComp")["status"], a.PASS)
+        page = "<tr><td>BrowseComp</td></tr>" + ("<tr><td>x</td></tr>" * 200) + \
+               "<tr><td>0.55%</td></tr>"
+        self.assertEqual(a.compare(page, 0.55, 100, "BrowseComp")["status"], a.UNVERIFIABLE)
 
     def test_an_unnamed_benchmark_is_never_a_pass(self):
         """If the source never names the benchmark, a bare number proves nothing."""
