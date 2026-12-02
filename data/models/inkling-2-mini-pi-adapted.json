@@ -1,0 +1,92 @@
+{
+  "id": "inkling-2-mini-pi-adapted",
+  "type": "model",
+  "name": "Inkling-2-Mini-pi-adapted",
+  "family": "inkling",
+  "vendor": "harness-hub",
+  "release_year": 2026,
+  "architecture": "moe",
+  "task": "vision-language",
+  "params_b": 26.388,
+  "active_params_b": 3.4,
+  "num_experts": 128,
+  "experts_per_token": 8,
+  "shared_expert": false,
+  "hidden_size": 2304,
+  "num_layers": 24,
+  "num_kv_heads": 8,
+  "head_dim": 128,
+  "gqa_ratio": 3.0,
+  "max_position_embeddings": 1048576,
+  "context_scaling": "Inherited unchanged from thinkingmachines/Inkling-2-Mini (config.json max_position_embeddings 1048576). This derivative does not publish a context-extension recipe of its own.",
+  "context_scaling_method": "native",
+  "activation": "silu",
+  "attention_variant": "hybrid: 20 of 24 layers are sliding-window attention (sliding_window_size 1024), 4 layers are global (local_layer_ids lists the 20 local layers); GQA 24 Q / 8 KV heads at head_dim 128",
+  "layer_types": [],
+  "attention_layer_indices": [
+    5,
+    11,
+    17,
+    23
+  ],
+  "kv_cache_bytes_per_token": 16384,
+  "flops_per_token_active": 6800000000.0,
+  "open_weights": true,
+  "license": "apache-2.0",
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "derivative_kind": "rl",
+  "notes": "ADDED 2026-12-02. An RL (async-GRPO) LoRA adapter of thinkingmachines/Inkling-2-Mini, not a new base model: same config.json, same 26.388B parameters. Served as base + adapter (PEFT) or merged. Trained to be the model behind the pi coding agent (earendil-works/pi) at reasoning effort 'high'. EVIDENCE SHAPE: the card prints a paired table - base and adapter under the identical pi 1.7.0 + HF Sandboxes + vLLM nightly stack, 1h-per-task budget, paired per task - which is exactly the base-vs-tuned comparison a record needs. The 1h gains are significant (Terminal-Bench 2.1 avg@3 44.2 -> 56.9, +12.7 +/- 6.4; pass@3 56.2 -> 70.8) and come mostly from fewer timeouts (124 -> 67 of 267 attempts) plus 22-33% fewer tool calls. HONESTY: with a 4h budget the base catches up (58.1 -> 61.0, +3.0 +/- 4.7, NOT significant), and at 256k context the adapter is slightly WORSE (56.2 vs 57.3). Terminal-Bench 4.1 on a 10-task subset goes 10.0% -> 6.7% at 256k/6h. So this is a latency-efficiency tune for time-boxed agent runs, not a uniformly better model - both loss rows are recorded. The card also warns its base column (44.2%) is much lower than Thinking Machines' own 71.6% on Terminal-Bench 2.1 because that ran pi v0.83.0; compare only within this card, never against the base record's 71.6. HARDWARE GATE: active 3.4B <= 40; 26.388 x 0.5 GiB = 13.2 GiB <= 128. Runtime cost is the base's; the adapter adds a rank-32 LoRA on top. Licence apache-2.0, repo created 2026-11-30.",
+  "status": "verified",
+  "confidence": 0.5,
+  "updated": "2026-12-02",
+  "sources": [
+    "hf-harness-hub-inkling-2-mini-pi-adapted"
+  ],
+  "benchmarks": [
+    {
+      "name": "Terminal-Bench 2.1 (1h per task, avg@3)",
+      "score": 56.9,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-harness-hub-inkling-2-mini-pi-adapted",
+      "vendor_claim": true,
+      "config": "Card 'Full paired results' markdown table, column 'Inkling-2-Mini-pi-adapted' vs column 'Inkling-2-Mini'; paired base column 44.2%, so +12.7 +/- 6.4 (95% interval of the paired difference). Harness printed: pi 1.7.0 + HF Sandboxes + vLLM nightly, reasoning effort high, temperature 1.0, 131k context, 32k output/turn, 100-step limit, paired per task. Card notes the base's own number here (44.2%) is LOWER than the Thinking Machines card's 71.6% because that one ran pi v0.83.0 - compare only within this card. Only the 1h rows are significant."
+    },
+    {
+      "name": "Terminal-Bench 2.1 (1h per task, pass@3)",
+      "score": 70.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-harness-hub-inkling-2-mini-pi-adapted",
+      "vendor_claim": true,
+      "config": "Same table, pass@3 row: base 56.2%, +14.6 +/- 8.0, significant. Same pi 1.7.0 harness and 1h budget."
+    },
+    {
+      "name": "SWE-bench Pro (hard 51, 2h per task, 1 attempt)",
+      "score": 70.6,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-harness-hub-inkling-2-mini-pi-adapted",
+      "vendor_claim": true,
+      "config": "Same table, base column 66.7%, +3.9 +/- 14.5 - NOT significant (interval crosses zero). Hard 51-task subset, 2h budget, 100-step limit, pi 1.7.0. Tool-call and token counts available for 13 shared-solve tasks only."
+    },
+    {
+      "name": "LOSS: Terminal-Bench 2.1 (256k context, 4h, avg@3)",
+      "score": 56.2,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-harness-hub-inkling-2-mini-pi-adapted",
+      "vendor_claim": true,
+      "config": "Same table: adapter 56.2% vs base 57.3%, -1.1 +/- 5.5. At 256k context with a 4h budget the efficiency advantage disappears. Card says so explicitly."
+    },
+    {
+      "name": "LOSS: Terminal-Bench 4.1 (10-task subset, 256k, 6h, avg@3)",
+      "score": 6.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-harness-hub-inkling-2-mini-pi-adapted",
+      "vendor_claim": true,
+      "config": "Same table: adapter 6.7% vs base 10.0%, -3.3 points. 10-task subset only, very small n. On the 2h variant both scored 10.0% (tie)."
+    }
+  ]
+}

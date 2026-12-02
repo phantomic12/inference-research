@@ -1,0 +1,137 @@
+{
+  "id": "caveling-2-mini",
+  "type": "model",
+  "name": "caveling-2-mini",
+  "family": "inkling",
+  "vendor": "caveman-so",
+  "release_year": 2026,
+  "architecture": "moe",
+  "task": "vision-language",
+  "params_b": 26.389,
+  "active_params_b": 3.4,
+  "num_experts": 128,
+  "experts_per_token": 8,
+  "shared_expert": false,
+  "hidden_size": 2304,
+  "num_layers": 24,
+  "num_kv_heads": 8,
+  "head_dim": 128,
+  "gqa_ratio": 3.0,
+  "max_position_embeddings": 1048576,
+  "context_scaling": "Inherited unchanged from thinkingmachines/Inkling-2-Mini (config.json max_position_embeddings 1048576). This derivative does not publish a context-extension recipe of its own.",
+  "context_scaling_method": "native",
+  "activation": "silu",
+  "attention_variant": "hybrid: 20 of 24 layers are sliding-window attention (sliding_window_size 1024), 4 layers are global (local_layer_ids lists the 20 local layers); GQA 24 Q / 8 KV heads at head_dim 128",
+  "layer_types": [],
+  "attention_layer_indices": [
+    5,
+    11,
+    17,
+    23
+  ],
+  "kv_cache_bytes_per_token": 16384,
+  "flops_per_token_active": 6800000000.0,
+  "open_weights": true,
+  "license": "apache-2.0",
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "derivative_kind": "finetune",
+  "notes": "ADDED 2026-12-02. A finetune of thinkingmachines/Inkling-2-Mini, not a new base model: same config.json, same 26.389B tensor set (base record 26.388B - a 1M-parameter rounding difference between the two repos' safetensors totals, not a size change). WHAT IT IS: the card says only the ATTENTION layers were lightly fine-tuned, leaving the rest of the base untouched, to trim repetitive overthinking. That makes it an efficiency tune, not a capability tune - and the card says so itself: its framing is 43.1% fewer reasoning tokens, 40.7% fewer output tokens and 1.71x average TTFA at xhigh effort. WHY IT STILL EARNS A RECORD: one row is a real capability win on the same test - MRCR 64K-1M (n=22) 83.1% vs the base's 71.2%, and the split shows where: 64K 100.0 vs 78.5 and 512K 78.0 vs 51.3, while 1M LOSES 75.7 vs 82.8. Long-context retrieval got much better below 1M and slightly worse at 1M. Everything else is flat-to-slightly-down (LCB v6 72.0 vs 75.4, AIME 25 96.7 vs 98.3, GPQA 85.9 vs 86.4, MMLU-Pro 83.5 vs 84.0, IFEval 91.9 vs 93.3, BFCL v4 84.8 vs 84.5); the 9-benchmark average is 88.2 vs 87.7, which the card itself calls 'retains 100.5% of base accuracy'. Both base and tune were run by the author with identical settings (native NVFP4/MXFP8 vLLM, RTX PRO 6000 Blackwell, xhigh effort, printed per-item deterministic seeds) - so the base column is a real run, not a bf16 comparison against a quant. HARDWARE GATE: active 3.4B <= 40; 26.389 x 0.5 GiB = 13.2 GiB <= 128 (at 4-bit the whole model fits a 16GB card and the 3.4B active path stays fast even with experts partly in RAM). 24 layers, 1,048,576 context, kv_cache_bytes_per_token 16384 inherited from the base record (4 global layers x 8 kv heads x 128 head_dim x 2 x 2 bytes). NOT EVALUATED by the author: SWE-bench Verified, Terminal-Bench, AgentLongBench, GGUF/MLX at scale - the official GGUF is NVFP4 + Q4_K_M with lossless BF16 attention, hosted at caveman-so/caveling-2-mini-GGUF and deliberately not a separate record (repack).",
+  "status": "verified",
+  "confidence": 0.5,
+  "updated": "2026-12-02",
+  "sources": [
+    "hf-caveman-so-caveling-2-mini"
+  ],
+  "benchmarks": [
+    {
+      "name": "MRCR (64K-1M long context, avg, n=22)",
+      "score": 83.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-caveman-so-caveling-2-mini",
+      "vendor_claim": true,
+      "config": "Card HTML table 'ACCURACY' block, column 'MRCR 1M' (the 22-item 64K-1M aggregate), row 'Caveling-2-Mini' vs row 'Inkling-2-Mini (Base)' 71.2% -> retention 116.8%. Serving config printed: native NVFP4/MXFP8 vLLM, max_model_len 1048576, max_output_tokens 32768, temperature 1.0, top_p 1.0, top_k -1, no drafter, per-item deterministic seeds, RTX PRO 6000 Blackwell; xhigh reasoning effort."
+    },
+    {
+      "name": "MRCR 512K (avg, n=4)",
+      "score": 78.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-caveman-so-caveling-2-mini",
+      "vendor_claim": true,
+      "config": "Card by-context-length MRCR table, row 'Caveling-2-Mini' 78.0% vs base 51.3% (retention 152.1%). 4 items only at this length - small n. Same vLLM NVFP4 serving config."
+    },
+    {
+      "name": "MRCR 64K (avg, n=4)",
+      "score": 100.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-caveman-so-caveling-2-mini",
+      "vendor_claim": true,
+      "config": "Same by-length table: 100.0% vs base 78.5%. n=4, so a single item moves it 25 points - treat as direction, not precision."
+    },
+    {
+      "name": "BFCL v4 (non-live, n=750)",
+      "score": 84.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-caveman-so-caveling-2-mini",
+      "vendor_claim": true,
+      "config": "ACCURACY block, 'BFCL v4': 84.8% vs base 84.5% (+0.3, within noise). Same vLLM config."
+    },
+    {
+      "name": "9-benchmark average (xhigh, n=3935)",
+      "score": 88.2,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-caveman-so-caveling-2-mini",
+      "vendor_claim": true,
+      "config": "ACCURACY block 'Average' column: 88.2% vs base 87.7%. Aggregate over AIME24, AIME25, GPQA, LCB v6, GSM8K, MMLU-Pro, IFEval, BFCL v4, MRCR 1M. The card's own framing is efficiency (43.1% fewer reasoning tokens, 40.7% fewer output tokens, 1.71x TTFA), not accuracy gain."
+    },
+    {
+      "name": "LOSS: LiveCodeBench v6",
+      "score": 72.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-caveman-so-caveling-2-mini",
+      "vendor_claim": true,
+      "config": "ACCURACY block: 72.0% vs base 75.4% (retention 95.5%). Same vLLM NVFP4 serving config, xhigh effort."
+    },
+    {
+      "name": "LOSS: AIME 2025 (avg@2, n=60)",
+      "score": 96.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-caveman-so-caveling-2-mini",
+      "vendor_claim": true,
+      "config": "ACCURACY block: 96.7% vs base 98.3% (retention 98.3%). At 'low' effort AIME 2025 drops a further 15.0 points per the card's own guidance."
+    },
+    {
+      "name": "LOSS: GPQA Diamond (n=198)",
+      "score": 85.9,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-caveman-so-caveling-2-mini",
+      "vendor_claim": true,
+      "config": "ACCURACY block: 85.9% vs base 86.4% (retention 99.4%). -6.1 more points at 'low' effort, per the card."
+    },
+    {
+      "name": "LOSS: IFEval (strict, n=541)",
+      "score": 91.9,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-caveman-so-caveling-2-mini",
+      "vendor_claim": true,
+      "config": "ACCURACY block: 91.9% vs base 93.3% (retention 98.4%)."
+    },
+    {
+      "name": "LOSS: MRCR 1M (single 1M-token tier, avg, n=4)",
+      "score": 75.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-caveman-so-caveling-2-mini",
+      "vendor_claim": true,
+      "config": "Card by-context-length MRCR table, row 'Caveling-2-Mini' 75.7% vs base 82.8% (retention 91.5%). n=4 items at the 1M tier only. Same vLLM NVFP4 / RTX PRO 6000 serving config, xhigh effort. Note this 1M tier is one slice of the 22-item 64K-1M aggregate (83.1 vs 71.2), where the tune wins overall."
+    }
+  ]
+}
