@@ -1,0 +1,149 @@
+{
+  "id": "granite-docling-v2-2b",
+  "type": "model",
+  "name": "Granite Docling V2 2B",
+  "family": "granite",
+  "vendor": "IBM",
+  "release_year": 2026,
+  "release_date": "2026-11-23",
+  "architecture": "dense",
+  "task": "vision-language",
+  "params_b": 2.684,
+  "active_params_b": 2.2,
+  "num_experts": null,
+  "experts_per_token": null,
+  "shared_expert": null,
+  "hidden_size": 2048,
+  "num_layers": 24,
+  "num_kv_heads": 4,
+  "head_dim": 128,
+  "gqa_ratio": 4,
+  "max_position_embeddings": 131072,
+  "context_scaling": "None declared: rope_theta 1e7 with rope_type default over max_position_embeddings 131,072 (text_config). No rope_scaling block in config.json. The card's own serving examples pass --max-model-len 32768, so the practical decode budget is far below the 131k ceiling.",
+  "context_scaling_method": "native",
+  "activation": "silu",
+  "attention_variant": "Dense full attention in all 24 decoder layers: 16 query heads, 4 kv heads (GQA 4:1), head_dim 128, attention_bias false, plus the Granite 4.0 scaling constants declared in config.json (attention_multiplier, logits_scaling 8, embedding_multiplier 12, residual_multiplier 0.22). No layer_types array, so no linear-attention layers. Vision side is a 27-layer SigLIP2 encoder (hidden 1152, patch 16, 512x512 input) with DeepStack taps at vision layers 8/16/24 projected to 2048.",
+  "kv_cache_bytes_per_token": 49152,
+  "flops_per_token_active": 4400000000.0,
+  "open_weights": true,
+  "license": "apache-2.0",
+  "base_model": "ibm-granite/granite-4.0-1b",
+  "derivative_kind": "finetune",
+  "notes": "ADDED 2026-12-03 (trending sweep). Not a plain finetune of granite-4.0-1b despite the base_model tag: the checkpoint is a new composite - a 27-layer SigLIP2-style vision encoder (414M), a pixel-shuffle/DeepStack connector (55M), a Granite 4.0 24-layer decoder (1,460M), token embeddings 133,800 x 2,048 (274M), a separate 274M output head that is NOT tied to the embeddings, and 3 MTP heads at 69M each (208M). Card's arithmetic: 2.2B for encoder+connector+LM+embeddings, 2.48B with the output head, 2.68B for every stored weight. params_b 2.684 is safetensors.total 2,683,522,544 from the HF API; active_params_b 2.2 is the card's own 'Model' row and excludes the untied output head and the MTP heads (the MTP heads are used only for speculative decoding, so they are not per-token decode FLOPs). flops_per_token_active = 2 * 2.2e9 = 4.4e9 per SCHEMA.md. kv_cache_bytes_per_token = 24 full-attention layers x 2 (K and V) x 4 kv heads x 128 head_dim x 2 bytes fp16 = 49,152 B/token (48 KiB); there are no linear-attention layers to hold state. OUTPUT FORMAT is DocLang, a structured XML-like markup (element type, bounding box on a 512x512 location-token grid, reading order) that docling-core exports to Markdown/HTML/JSON; the model follows task prompts (table only, formula only, text with layout, detailed) and does NOT follow free-form instructions or answer questions, so it is a parser, not a chat VLM.\n\nHARNESS WARNING, and this is the most important caveat on the record: IBM re-scored EVERY system in the table against ground truth it converted to DocLang and hand-revised, with one scorer and one conversion path, and the card states outright that 'these numbers are not comparable with scores published on the original benchmarks or their leaderboards.' The competitor cells are IBM's own re-runs, not those vendors' published values. So the ParseBench / ParseBench v2 / olmOCR-Bench / OmniDocBench rows here must NOT be diffed against the catalog's other OCR rows (xiaomi-ocr-0's OmniDocBench v1.6 96.83, ocria-1's ParseBench 2 85.24 and olmOCR-bench 90.5): those come from different scorers and different ground truth. The comparable claim is the WITHIN-TABLE one - on the pooled 20,502-page metric, 2.2B beats dots.mocr (3B) 93.5, MinerU 2.5 Pro (1.2B) 93.0, Chandra (5.3B) 88.4, Unlimited-OCR 2 (3.3B) 88.2 and LightOnOCR 3 (4B) 86.3 under an identical scorer. LOSES within that same table: OmniDocBench 1.6 95.6 is behind MinerU 2.5 Pro 97.2 and dots.mocr 96.0; DocLayNet v1 98.2 is behind dots.mocr 98.6; olmOCR-Bench 98.2 is 0.1 behind dots.mocr 98.3. So the 2.2B wins the average, not every suite.\n\nHardware gate: 2.684B x 0.5 GiB = 1.34 GiB, active 2.2B - trivially inside a 128 GiB box and runs in Transformers, vLLM and MLX (card ships an 8-bit MLX convert recipe). Licence apache-2.0, repo created 2026-11-23, arXiv 2611.37727.",
+  "status": "verified",
+  "confidence": 0.75,
+  "updated": "2026-12-03",
+  "sources": [
+    "hf-ibm-granite-granite-docling-v2-2b"
+  ],
+  "benchmarks": [
+    {
+      "name": "Content 1-NED, pooled over 20,502 pages (10 suites)",
+      "score": 95.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-ibm-granite-granite-docling-v2-2b",
+      "vendor_claim": true,
+      "config": "Card table 'Content 1 - NED', last column 'All (20,502 pages)'. Character-weighted page similarity, missing and invented text both counted as errors, greedy decoding with the <doclang> prompt, IBM's single scorer and DocLang-converted ground truth. Same-table comparators, all IBM re-runs: dots.mocr 3B 93.5, MinerU 2.5 Pro 1.2B 93.0, Nemotron 3.5 Parse 0.6B 91.6, Chandra 5.3B 88.4, Unlimited-OCR 2 3.3B 88.2, LightOnOCR 3 4B 86.3, Granite-Docling 258M 76.7. WIN over every system in the table including two more than twice its size. NOT comparable to any other OCR number in the catalog (different scorer and ground truth)."
+    },
+    {
+      "name": "OmniDocBench 1.6 (content 1-NED)",
+      "score": 95.6,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-ibm-granite-granite-docling-v2-2b",
+      "vendor_claim": true,
+      "config": "LOSES. Card table, 'OmniDocBench 1.6' column, 1,649 pages. Same-table: MinerU 2.5 Pro 1.2B 97.2 (LOSS 1.6), dots.mocr 3B 96.0 (LOSS 0.4), Granite Docling V2 500M 93.6, Nemotron 3.5 Parse 92.1, Chandra 91.6, Unlimited-OCR 2 84.8, LightOnOCR 3 4B 76.3. So the headline model is only third on this suite, behind a 1.2B and a 3B system, under IBM's own scorer. DO NOT compare to xiaomi-ocr-0's 96.83 OmniDocBench v1.6 row: that is Xiaomi's own card, a different scorer and different ground truth."
+    },
+    {
+      "name": "ParseBench (content 1-NED)",
+      "score": 96.5,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-ibm-granite-granite-docling-v2-2b",
+      "vendor_claim": true,
+      "config": "Card table, 'ParseBench' column, 2,023 pages. Same-table: dots.mocr 95.6, MinerU 2.5 Pro 94.9, Granite Docling V2 500M 94.5, Nemotron 3.5 Parse 93.8, LightOnOCR 3 0.8B 91.1, LightOnOCR 3 4B 90.8, Chandra 88.4, Unlimited-OCR 2 87.4. WIN in this table. NOT comparable to ocria-1's ParseBench 1 (overall) 84.65: that is the run-llama ParseBench pipeline scored by LlamaIndex, not IBM's DocLang ground truth."
+    },
+    {
+      "name": "ParseBench v2 (content 1-NED)",
+      "score": 92.6,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-ibm-granite-granite-docling-v2-2b",
+      "vendor_claim": true,
+      "config": "Card table, 'ParseBench v2' column, 4,297 pages. Same-table: Granite Docling V2 500M 91.1, dots.mocr 88.3, MinerU 2.5 Pro 86.8, Nemotron 3.5 Parse 86.6, Unlimited-OCR 2 85.5, Chandra 83.1, LightOnOCR 3 4B 82.0. WIN in this table. NOT comparable to ocria-1's ParseBench 2 (overall) 85.24 - different scorer and ground truth."
+    },
+    {
+      "name": "olmOCR-Bench (content 1-NED)",
+      "score": 98.2,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-ibm-granite-granite-docling-v2-2b",
+      "vendor_claim": true,
+      "config": "Card table, 'olmOCR-Bench' column, 1,403 pages. Same-table: dots.mocr 98.3 (LOSS 0.1, inside any noise floor), MinerU 2.5 Pro 97.8, Chandra 97.8, Granite Docling V2 500M 96.9, LightOnOCR 3 0.8B 96.6, Nemotron 3.5 Parse 96.5, Unlimited-OCR 2 95.4, LightOnOCR 3 4B 94.5. Essentially tied for the lead with dots.mocr. NOT comparable to ocria-1's 90.5, which is the mean of three table/formula categories under a different harness."
+    },
+    {
+      "name": "DocLayNet v1 (content 1-NED)",
+      "score": 98.2,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-ibm-granite-granite-docling-v2-2b",
+      "vendor_claim": true,
+      "config": "Card table, 4,999 pages. Same-table: dots.mocr 98.6 (LOSS 0.4), Chandra 97.9, MinerU 2.5 Pro 97.6, Granite Docling V2 500M 97.3, Nemotron 3.5 Parse 97.0, Unlimited-OCR 2 96.5, LightOnOCR 3 4B 94.0. Second in the table."
+    },
+    {
+      "name": "DocLayNet v2 (content 1-NED)",
+      "score": 95.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-ibm-granite-granite-docling-v2-2b",
+      "vendor_claim": true,
+      "config": "Card table, 2,067 pages, marked with a dagger as an INTERNAL HELD-OUT benchmark whose pages and ground truth are not released, so this row cannot be reproduced outside IBM. Same-table: Granite Docling V2 500M 94.8, MinerU 2.5 Pro 94.7, dots.mocr 93.8, Chandra 93.6, Nemotron 3.5 Parse 93.2, LightOnOCR 3 4B 90.9, Unlimited-OCR 2 90.5. WIN in this table."
+    },
+    {
+      "name": "Creative Layouts (content 1-NED)",
+      "score": 97.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-ibm-granite-granite-docling-v2-2b",
+      "vendor_claim": true,
+      "config": "Card table, 1,034 pages, dagger-marked INTERNAL HELD-OUT (pages and ground truth not released). Tied with Granite Docling V2 500M at 97.7; Unlimited-OCR 2 97.4, LightOnOCR 3 4B 97.3, MinerU 2.5 Pro 97.1, Nemotron 3.5 Parse 97.0, dots.mocr 94.9, Chandra 91.6. Near-tie at the top of the table."
+    },
+    {
+      "name": "MDPBench (content 1-NED)",
+      "score": 92.5,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-ibm-granite-granite-docling-v2-2b",
+      "vendor_claim": true,
+      "config": "Card table, 673 pages. Same-table: dots.mocr 92.4 (WIN 0.1, inside noise), MinerU 2.5 Pro 89.6, Granite Docling V2 500M 83.3, Nemotron 3.5 Parse 82.1, Chandra 67.1, LightOnOCR 3 4B 61.0, Unlimited-OCR 2 58.9. Essentially tied with dots.mocr, 2.9 ahead of MinerU."
+    },
+    {
+      "name": "RealDocBench (content 1-NED)",
+      "score": 91.3,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-ibm-granite-granite-docling-v2-2b",
+      "vendor_claim": true,
+      "config": "Card table, 580 pages. Same-table: MinerU 2.5 Pro 81.5, LightOnOCR 3 0.8B 79.5, dots.mocr 78.8, Nemotron 3.5 Parse 78.0, Chandra 77.3, Unlimited-OCR 2 77.2, LightOnOCR 3 4B 71.4. WIN by 9.8 over the next best - the largest margin of any suite in the table."
+    },
+    {
+      "name": "VAREX (content 1-NED)",
+      "score": 97.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-ibm-granite-granite-docling-v2-2b",
+      "vendor_claim": true,
+      "config": "Card table, 1,777 pages. Same-table: Granite Docling V2 500M 95.7, MinerU 2.5 Pro 89.3, dots.mocr 87.8, Nemotron 3.5 Parse 87.8, Unlimited-OCR 2 86.9, LightOnOCR 3 4B 86.3, Chandra 77.9. WIN by 2.0 over its own 500M sibling and 8.4 over MinerU."
+    },
+    {
+      "name": "Pages per second (vLLM, 1x H100 80GB, MTP 3 draft tokens)",
+      "score": 10.1,
+      "scale": 10.1,
+      "higher_is_better": true,
+      "source": "hf-ibm-granite-granite-docling-v2-2b",
+      "vendor_claim": true,
+      "config": "Card throughput table: pages/s on one H100 80GB, end to end, at the best of 8, 64 and 256 pages in flight, with MTP speculative decoding at 3 draft tokens. 6.8 pages/s without MTP. Same-table: Nemotron 3.5 Parse 0.6B + DFlash2 20.4, Granite Docling V2 500M 14.2 (18.5 with MTP), Granite-Docling 258M 12.9, LightOnOCR 3 0.8B 9.8, Unlimited-OCR 2 3.3B 6.1, LightOnOCR 3 4B 4.3, dots.mocr 3B 3.2, MinerU 2.5 Pro 3.1 (two passes per page), Chandra 5.3B 1.8. scale is set to the value itself because this is a rate, not a 0-100 score."
+    }
+  ]
+}
