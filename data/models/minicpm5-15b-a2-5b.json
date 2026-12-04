@@ -1,0 +1,175 @@
+{
+  "id": "minicpm5-15b-a2-5b",
+  "type": "model",
+  "name": "MiniCPM5-15B-A2.5B",
+  "family": "minicpm",
+  "vendor": "OpenBMB",
+  "release_year": 2026,
+  "release_date": "2026-11-18",
+  "architecture": "moe",
+  "task": "text-generation",
+  "params_b": 15.003,
+  "active_params_b": 2.5,
+  "num_experts": 161,
+  "experts_per_token": 16,
+  "shared_expert": true,
+  "hidden_size": 2048,
+  "num_layers": 28,
+  "num_kv_heads": 2,
+  "head_dim": 128,
+  "gqa_ratio": 16.0,
+  "max_position_embeddings": 524288,
+  "context_scaling": "Card: 'Context Length: 524,288'. config.json max_position_embeddings 524288, rope_theta 5e6, no rope_scaling key - native, no extension recipe published.",
+  "context_scaling_method": "native",
+  "activation": "silu (hidden_act)",
+  "attention_variant": "Dense GQA on all 28 layers, 32 query heads / 2 KV heads, head_dim 128, gated attention (use_gated_attention true). No linear-attention or hybrid layers - the 28.7 KB/token KV cache grows with context.",
+  "kv_cache_bytes_per_token": 28672,
+  "flops_per_token_active": 5000000000.0,
+  "open_weights": true,
+  "license": "Apache-2.0",
+  "notes": "ADDED 2026-12-04 from the trending sweep. On-device MoE: 15.0B total (safetensors.total 15,002,556,640) with 16 of 160 routed experts + 1 shared per token. Card says 2.5B activated; that figure is NOT reproducible from config.json - 3*hidden*moe_intermediate = 3x2048x512 = 3.15M per expert, so 16 routed + 1 shared over the 27 MoE layers (first_k_dense_replace 1) = 17x3.15M x27 = 1.44B, plus attention (~0.35B) and the untied 130560x2048 embedding/head (~0.54B) gives roughly 2.0-2.1B. The 2.5B is recorded here as vendor claim; the arithmetic gap is unresolved. KV uses only the 28 attention layers: 28 x 2 kv heads x 128 head_dim x 2 (K+V) x 2 bytes = 28,672 B/token - the reason this box wants a small KV footprint rather than the 524K context. flops_per_token_active = 2 x 2.5e9 per SCHEMA.md. Hardware gate: active 2.5B <= 40 PASS; 15.0 x 0.5 = 7.5 GiB bf16 <= 128 PASS. Claimed decode 52 tok/s on an iPhone 18 Pro Max unrestricted and 30 tok/s in ~3 GB (vendor, card prose, not measured here). Scoring: the card's table is mostly INTERNAL evaluations in think mode (footnote 1-2), not a third-party leaderboard, and only rows marked * are official Artificial Analysis values.",
+  "status": "verified",
+  "confidence": 0.82,
+  "updated": "2026-12-04",
+  "sources": [
+    "openbmb-minicpm5-15b-a2-5b-model-card",
+    "minicpm5-15b-a2-5b-config-json"
+  ],
+  "benchmarks": [
+    {
+      "name": "MMLU-Pro",
+      "score": 83.5,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "openbmb-minicpm5-15b-a2-5b-model-card",
+      "vendor_claim": true,
+      "config": "Card's SVG benchmark table, column 'MiniCPM5-15B-A2.5B'. Same table, same run: Qwen3.6-35B-A3B 84.7, Qwen3.5-35B-A3B 85.0, Gemma-4-26B-A4B-it 83.9, Qwen3.6-27B 85.7, Qwen3.5-27B 85.8, LFM2.5-24B-A2B 75.8, Nemotron-Lightning-30B-A3B 80.6. Card footnote: 'Except where marked with *, all scores are internal evaluations (think mode)'. LOSES to every 27B+ class peer except the 35B-A3B pair."
+    },
+    {
+      "name": "MMLU-Redux",
+      "score": 92.5,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "openbmb-minicpm5-15b-a2-5b-model-card",
+      "vendor_claim": true,
+      "config": "Same card table/column. Qwen3.6-35B-A3B 93.0, Qwen3.6-27B 93.3, Qwen3.5-27B 93.6, LFM2.5-24B-A2B 87.6, Nemotron-Lightning-30B-A3B 38.7 (outlier, likely harness failure on that row). Internal eval, think mode."
+    },
+    {
+      "name": "GPQA Diamond",
+      "score": 84.4,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "openbmb-minicpm5-15b-a2-5b-model-card",
+      "vendor_claim": true,
+      "config": "Same card table/column, row label 'GPQA-Diamond'. Qwen3.6-35B-A3B 84.1, Qwen3.5-35B-A3B 84.5, Qwen3.6-27B 84.2, Qwen3.5-27B 85.8, Gemma-4-26B-A4B-it 79.2. Internal eval, think mode."
+    },
+    {
+      "name": "AIME 2025",
+      "score": 97.3,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "openbmb-minicpm5-15b-a2-5b-model-card",
+      "vendor_claim": true,
+      "config": "Same card table/column. Beats every printed peer including the 30B-class dense models: Qwen3.6-35B-A3B 92.3, Qwen3.6-27B 92.9, Qwen3.5-27B 92.3, Muse-Glimmer-30B 94.6, LFM2.5-24B-A2B 84.8. Internal eval, think mode."
+    },
+    {
+      "name": "AIME 2026",
+      "score": 95.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "openbmb-minicpm5-15b-a2-5b-model-card",
+      "vendor_claim": true,
+      "config": "Same card table/column. Qwen3.6-35B-A3B 89.2, Qwen3.6-27B 94.4, Qwen3.5-27B 93.1, Muse-Glimmer-30B 93.1. Internal eval, think mode. Card separately claims a self-evaluated IMO 2026 score of 32 against a gold cutoff of 29 and an official CMO 2026 gold at 123/126 - those are not in the table and are not recorded here."
+    },
+    {
+      "name": "LiveCodeBench v6",
+      "score": 82.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "openbmb-minicpm5-15b-a2-5b-model-card",
+      "vendor_claim": true,
+      "config": "Same card table/column. Beats Qwen3.6-35B-A3B 73.0, Qwen3.5-35B-A3B 74.5, Gemma-4-26B-A4B-it 76.0; LOSES to Qwen3.6-27B 79.4, Qwen3.5-27B 81.9, Muse-Glimmer-30B 83.4. Internal eval, think mode."
+    },
+    {
+      "name": "SciCode",
+      "score": 43.5,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "openbmb-minicpm5-15b-a2-5b-model-card",
+      "vendor_claim": true,
+      "config": "Same card table/column, row label 'SciCode (wbg)'. Qwen3.6-35B-A3B 37.4, Qwen3.6-27B 41.7, Qwen3.5-27B 40.5, Muse-Glimmer-30B 45.8. Internal eval, think mode."
+    },
+    {
+      "name": "SWE-bench Verified",
+      "score": 68.4,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "openbmb-minicpm5-15b-a2-5b-model-card",
+      "vendor_claim": true,
+      "config": "Same card table/column. Harness mswe-2.4.6 per card footnote 2. Beats Qwen3.6-35B-A3B 67.8 and Qwen3.5-35B-A3B 66.4 and Gemma-4-26B-A4B-it 58.4; LOSES to Qwen3.6-27B 70.7, Qwen3.5-27B 70.2, Muse-Glimmer-30B 72.0. Internal eval, think mode."
+    },
+    {
+      "name": "SWE-bench Pro",
+      "score": 52.2,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "openbmb-minicpm5-15b-a2-5b-model-card",
+      "vendor_claim": true,
+      "config": "Same card table/column, row label 'SWE-Bench Pro Verified'; harness mswe-2.4.6. Beats every printed peer: Qwen3.6-35B-A3B 47.3, Qwen3.6-27B 50.6, Qwen3.5-27B 46.7, Muse-Glimmer-30B 44.9. Internal eval, think mode."
+    },
+    {
+      "name": "Terminal-Bench 2.1",
+      "score": 50.2,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "openbmb-minicpm5-15b-a2-5b-model-card",
+      "vendor_claim": true,
+      "config": "Same card table/column, row label 'Terminal-Bench v2.1'; harness mswe-2.4.6. Beats Qwen3.6-35B-A3B 44.9, Qwen3.5-35B-A3B 40.5, Gemma-4-26B-A4B-it 39.0; LOSES badly to Qwen3.6-27B 60.7 and ties Muse-Glimmer-30B 50.2. Internal eval, think mode."
+    },
+    {
+      "name": "BFCL v4",
+      "score": 65.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "openbmb-minicpm5-15b-a2-5b-model-card",
+      "vendor_claim": true,
+      "config": "Same card table/column. Qwen3.6-35B-A3B 64.4, Qwen3.5-35B-A3B 67.3, Gemma-4-26B-A4B-it 62.8, LFM2.5-24B-A2B 56.6, Muse-Glimmer-30B 60.9. Internal eval, think mode."
+    },
+    {
+      "name": "IFBench",
+      "score": 64.3,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "openbmb-minicpm5-15b-a2-5b-model-card",
+      "vendor_claim": true,
+      "config": "Same card table/column; footnote 2 says IFBench is the 0830 build. LOSES to nearly all peers: Qwen3.6-35B-A3B 66.7, Qwen3.5-35B-A3B 73.0, Gemma-4-26B-A4B-it 83.7, LFM2.5-24B-A2B 75.0, Nemotron-Lightning-30B-A3B 70.7, Qwen3.6-27B 70.3, Qwen3.5-27B 78.3, Muse-Glimmer-30B 75.3. Internal eval."
+    },
+    {
+      "name": "Multi-IF",
+      "score": 80.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "openbmb-minicpm5-15b-a2-5b-model-card",
+      "vendor_claim": true,
+      "config": "Same card table/column. Qwen3.6-35B-A3B 79.5, Qwen3.5-35B-A3B 80.1, Gemma-4-26B-A4B-it 83.2, LFM2.5-24B-A2B 85.0, Qwen3.5-27B 81.9. Internal eval, think mode."
+    },
+    {
+      "name": "LongBench v2",
+      "score": 51.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "openbmb-minicpm5-15b-a2-5b-model-card",
+      "vendor_claim": true,
+      "config": "Same card table/column, row label 'LongBench v2 128K'. LOSES to all 27B-35B peers: Qwen3.6-35B-A3B 59.4, Qwen3.5-35B-A3B 60.6, Gemma-4-26B-A4B-it 58.5, Qwen3.6-27B 61.2, Qwen3.5-27B 59.8, Muse-Glimmer-30B 58.9. Beats only the two 30B-A3B-class miscalibrated rows LFM2.5-24B-A2B 38.6 and Nemotron-Lightning-30B-A3B 46.3. Internal eval."
+    },
+    {
+      "name": "AA-LCR v1.1",
+      "score": 76.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "openbmb-minicpm5-15b-a2-5b-model-card",
+      "vendor_claim": true,
+      "config": "Same card table/column. Beats Qwen3.6-35B-A3B 71.7* and Qwen3.6-27B 63.7*, LOSES to Qwen3.5-27B 77.7* and Muse-Glimmer-30B 82.3*. A * marks an official Artificial Analysis value rather than an internal run - so this row is NOT a same-run comparison. AA-aligned benchmark."
+    }
+  ]
+}
