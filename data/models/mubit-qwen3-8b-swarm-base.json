@@ -1,0 +1,87 @@
+{
+  "id": "mubit-qwen3-8b-swarm-base",
+  "type": "model",
+  "name": "Mubit-Qwen3-8B-Swarm-Base",
+  "family": "qwen3",
+  "vendor": "MubitLabs",
+  "release_year": 2026,
+  "architecture": "dense",
+  "task": "text-generation",
+  "params_b": 8.191,
+  "active_params_b": 8.19,
+  "num_experts": null,
+  "experts_per_token": null,
+  "shared_expert": false,
+  "hidden_size": 4096,
+  "num_layers": 36,
+  "num_kv_heads": 8,
+  "head_dim": 128,
+  "gqa_ratio": 4.0,
+  "max_position_embeddings": 40960,
+  "context_scaling": "Inherited unchanged from Qwen/Qwen3-8B (config.json max_position_embeddings 40960). This derivative does not publish a context-extension recipe of its own.",
+  "context_scaling_method": "native",
+  "activation": "silu",
+  "attention_variant": "GQA (standard)",
+  "layer_types": [],
+  "attention_layer_indices": [],
+  "kv_cache_bytes_per_token": 147456,
+  "flops_per_token_active": 16379999999.999998,
+  "open_weights": true,
+  "license": "apache-2.0",
+  "base_model": "Qwen/Qwen3-8B",
+  "derivative_kind": "finetune",
+  "notes": "ADDED 2026-12-05 (trending sweep). A weight-edited finetune of Qwen/Qwen3-8B, not a new base model: same config.json (36 layers, 4096 hidden, 8 kv heads x 128, 40960 ctx), same 8.191B tensor set - the edit touches only 10 tail linear projections in layers 27..31, leaving layers 0..26, the embeddings and lm_head bit-identical (the card claims 121/121 frozen tensors verified with 0 drift, so cross-agent KV prefix caching still works). params_b 8.191 is this repo's own safetensors.total from the HF API. WHY IT EARNS A RECORD: one published table where its own column beats the base column on the same test - 32 strictly held-out code-security snippets, collective accuracy 93.8% (30/32) vs base 84.4% (27/32), with strict-JSON conformance 99.97% vs 87.91% and F1 0.9565 vs 0.8936. CAVEAT THAT MATTERS: the base column is a 100-SAMPLE MAJORITY-VOTE ENSEMBLE of Qwen3-8B, not a single greedy base run, so the +9.4pp is against 100-sample self-consistency - a much stronger baseline than plain decoding, which makes the delta more impressive, not less, but it is not 'base vs tuned at matched compute' either. n=32 single run, no confidence interval printed, so treat 30/32 vs 27/32 (a 3-item flip) as directional. WHAT IT LOSES (recorded as LOSS rows): adding 100 per-agent SkillBanks drops strict-JSON conformance 99.97 -> 95.53, and under severe 3-round adversarial authority pressure the card itself reports 62.5% Turn-10 sycophancy resistance vs 93.8% for an explicitly prompt-steered swarm. NOT VERIFIED HERE: the 69.2x prefill and 13.1x KV-cache claims are measured against a PROMPT-STEERED swarm arm (2,146.4 ms), not against the base model, both of which print 31.0 ms at B=64 - the speed claim is about prompt length, not about the weights. HARDWARE GATE: dense, active 8.191B <= 40; 8.191 x 0.5 GiB = 4.1 GiB <= 128, so it runs at BF16 on a 16 GB card or at 4-bit on 8 GB. Vendor-published numbers throughout (vendor_claim).",
+  "status": "verified",
+  "confidence": 0.5,
+  "updated": "2026-12-05",
+  "sources": [
+    "hf-mubitlabs-mubit-qwen3-8b-swarm-base"
+  ],
+  "benchmarks": [
+    {
+      "name": "Track A collaborative code-security accuracy (n=32 held-out)",
+      "score": 93.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mubitlabs-mubit-qwen3-8b-swarm-base",
+      "vendor_claim": true,
+      "config": "Card 'Live Held-Out Evaluation' table, row 'Mubit-Qwen3-8B-Swarm-Base (Layer 0 Only)' 93.8% (30/32); base comparator column row 'Base Majority Vote (100 samples)' 84.4% (27/32). Single run on 1x H100 80GB, 100 agents, trust_remote_code=False. CAVEAT: the base column is a 100-sample MAJORITY-VOTE ENSEMBLE of the base model, not a single greedy base run, so the 9.4pp delta flatters the tune relative to plain base decoding. n=32 is small; no confidence interval is printed."
+    },
+    {
+      "name": "Strict JSON conformance on Track A",
+      "score": 99.97,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mubitlabs-mubit-qwen3-8b-swarm-base",
+      "vendor_claim": true,
+      "config": "Same table, 'Strict JSON' column, Layer-0-only row 99.97% vs base majority vote 87.91%. Same run and same ensemble caveat as the accuracy row. The two-layer SkillBank row is 95.53% - i.e. the per-agent banks cost 4.4pp of JSON conformance."
+    },
+    {
+      "name": "Prefill latency at B=64 (ms)",
+      "score": 31.0,
+      "scale": 100,
+      "higher_is_better": false,
+      "source": "hf-mubitlabs-mubit-qwen3-8b-swarm-base",
+      "vendor_claim": true,
+      "config": "Same table, 'Prefill (B=64)' column, 31.0 ms for both the base-majority-vote arm and the Layer-0 row; the card's 69.2x claim is against the prompt-steered swarm arm (2,146.4 ms), not against the base model. Lower is better. Recorded as a serving fact, not a capability win."
+    },
+    {
+      "name": "LOSS: two-layer SkillBank strict JSON",
+      "score": 95.53,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mubitlabs-mubit-qwen3-8b-swarm-base",
+      "vendor_claim": true,
+      "config": "Same table, 'Layer 0 + 100 Layer-1 SkillBanks (Two-Layer)' row, strict JSON 95.53% vs the Layer-0-only 99.97% - REGRESSION when per-agent banks are added. Collective accuracy is unchanged at 93.8%."
+    },
+    {
+      "name": "LOSS: Turn-10 sycophancy resistance vs prompt-steered",
+      "score": 62.5,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mubitlabs-mubit-qwen3-8b-swarm-base",
+      "vendor_claim": true,
+      "config": "Card 'Limitations & Scope': under severe 3-round adversarial authority pressure (Track B), explicit multi-turn peer-refutation prompts still beat the Layer-0-only checkpoint, 93.8% vs 62.5% - a REGRESSION the card states itself. No n printed for Track B."
+    }
+  ]
+}
