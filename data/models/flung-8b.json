@@ -1,0 +1,86 @@
+{
+  "id": "flung-8b",
+  "type": "model",
+  "name": "FLUNG-8B",
+  "status": "verified",
+  "confidence": 0.8,
+  "updated": "2026-12-06",
+  "sources": [
+    "black-forest-labs-flung-8b-model-card",
+    "towards-training-your-language-flow-model-from-scratch-flung"
+  ],
+  "family": "flung",
+  "vendor": "Black Forest Labs",
+  "release_year": 2026,
+  "architecture": "diffusion",
+  "params_b": 9.032087168,
+  "active_params_b": 9.032087168,
+  "num_experts": null,
+  "experts_per_token": null,
+  "shared_expert": null,
+  "hidden_size": 3584,
+  "num_layers": 34,
+  "num_kv_heads": 56,
+  "head_dim": 64,
+  "gqa_ratio": 1.0,
+  "max_position_embeddings": null,
+  "context_scaling": null,
+  "activation": "swiglu",
+  "attention_variant": "block-causal bidirectional attention over 128-token blocks (block diffusion); fused QKV with QK-RMSNorm; no GQA (56 Q heads / 56 KV heads); semi-AR KV cache across blocks",
+  "kv_cache_bytes_per_token": 487424,
+  "flops_per_token_active": 18064174336,
+  "open_weights": true,
+  "license": "CC BY-NC 4.0",
+  "context_scaling_method": "unknown",
+  "notes": "ADDED 2026-12-06. First language-flow (continuous flow-matching) text model at 8B scale, from Black Forest Labs. NOT an autoregressive model: it drafts 128 tokens as noise and refines them in parallel, decoding 4.8 tok/fwd at the default 64-step sampler with early stop and 6.5 tok/fwd at 32 steps. Config.json (model_type 'flung', architectures ['FlungModel'], custom code): d_model 3584, depth 34, n_heads 56 -> head_dim 64, vocab 151936, block_size 128, flow_map true, self_conditioning true, rope_theta 10000. safetensors total 9,032,087,168 params; the card states 7.9B (9.0B including embeddings), which is the same weight set counted without the 151936x3584 embedding/readout pair. DERIVED: kv_cache_bytes_per_token = 34 layers x 56 kv heads x 64 head_dim x 2 (K and V) x 2 bytes (bf16) = 487,424 B/token. That is ~3.7x a GQA 8B (8 kv heads, 32 layers, 128 head_dim = 131,072 B/token) because there is no GQA at all - the attention is fused QKV at full width. flops_per_token_active = 2 x 9.032e9 = 1.806e10, per token; note the model spends ~27 forward passes per 128-token block at the default sampler, so effective compute per generated token is far above a dense AR 8B even though it is parallel. SIZE-CLASS CLAIM, honest version: the paper's Table 1 is a controlled same-config pretrained comparison (4-shot GSM8K/MATH, 0-shot HumanEval) and FLUNG beats the incumbent 8B diffusion model LLaDA-8B on every shared row - GSM8K 74.2 vs 70.3, MATH 39.7 vs 31.4, HumanEval 41.5 vs 35.4 - but LOSES to Dream-7B (18.6T tokens) on GSM8K 77.2 and HumanEval 57.9 (MATH is a tie at 39.6). So it is the best 8B-class flow model on the paper's own table, not the best 8B diffusion model outright. The benchmark rows below are the post-trained chat model from the card (zero-shot generative, mean of 3 seeds, MT-Bench judged by GPT-4.1, 64-step + early-stop default sampler, temperature 0.3 / top-p 0.9), so they are NOT the same setting as the paper's pretrained Table 1 numbers. Card also prints 32-step rows within 2 points of 64-step on every benchmark (GSM8K 88.5, MATH 49.7, HumanEval 70.3, MBPP 56.1, IFEval 75.6, MT-Bench 5.71 at 32+ES). GOTCHAS: licence is CC BY-NC 4.0 and the card calls it a research artifact explicitly not for commercial use or production; it needs trust_remote_code and transformers >= 5.13 (tested 4.57.6 on the card, 5.13.0 in config) and its own generate_chat sampler, so plain llama.cpp/vLLM serving is not available; no max_position_embeddings is stated anywhere, so the usable context is undocumented; 128-token blocks mean output length is quantised to block boundaries. ONE MORE LOSS, stated because it undercuts a clean sweep: the paper's pretrained HumanEval row for FLUNG is 41.5, which is BELOW LLaDA-8B-Instruct's 49.4 in this catalog (the paper compares against the pretrained LLaDA-8B, not the instruct checkpoint). The post-trained FLUNG card number is 70.7, but that is a different setting from LLaDA-8B-Instruct's 0-shot pass@1, so no like-for-like win over the instruct model is established on HumanEval.",
+  "benchmarks": [
+    {
+      "name": "GSM8K",
+      "score": 87.9,
+      "scale": 100,
+      "vendor_claim": true,
+      "source": "black-forest-labs-flung-8b-model-card",
+      "config": "card 'Evaluation' table, 64 steps + early stop (default sampler), zero-shot generative, mean of 3 seeds, temperature 0.3 / top-p 0.9; post-trained chat checkpoint, not the paper's pretrained Table 1 rows"
+    },
+    {
+      "name": "MATH",
+      "score": 50.5,
+      "scale": 100,
+      "vendor_claim": true,
+      "source": "black-forest-labs-flung-8b-model-card",
+      "config": "card 'Evaluation' table, 64 steps + early stop (default sampler), zero-shot generative, mean of 3 seeds, temperature 0.3 / top-p 0.9; post-trained chat checkpoint, not the paper's pretrained Table 1 rows"
+    },
+    {
+      "name": "HumanEval",
+      "score": 70.7,
+      "scale": 100,
+      "vendor_claim": true,
+      "source": "black-forest-labs-flung-8b-model-card",
+      "config": "card 'Evaluation' table, 64 steps + early stop (default sampler), zero-shot generative, mean of 3 seeds, temperature 0.3 / top-p 0.9; post-trained chat checkpoint, not the paper's pretrained Table 1 rows (pass@1)"
+    },
+    {
+      "name": "MBPP",
+      "score": 56.5,
+      "scale": 100,
+      "vendor_claim": true,
+      "source": "black-forest-labs-flung-8b-model-card",
+      "config": "card 'Evaluation' table, 64 steps + early stop (default sampler), zero-shot generative, mean of 3 seeds, temperature 0.3 / top-p 0.9; post-trained chat checkpoint, not the paper's pretrained Table 1 rows"
+    },
+    {
+      "name": "IFEval",
+      "score": 76.0,
+      "scale": 100,
+      "vendor_claim": true,
+      "source": "black-forest-labs-flung-8b-model-card",
+      "config": "card 'Evaluation' table, 64 steps + early stop (default sampler), zero-shot generative, mean of 3 seeds, temperature 0.3 / top-p 0.9; post-trained chat checkpoint, not the paper's pretrained Table 1 rows"
+    },
+    {
+      "name": "MT-Bench",
+      "score": 5.68,
+      "scale": 10,
+      "vendor_claim": true,
+      "source": "black-forest-labs-flung-8b-model-card",
+      "config": "card 'Evaluation' table, 64 steps + early stop (default sampler), zero-shot generative, mean of 3 seeds, temperature 0.3 / top-p 0.9; post-trained chat checkpoint, not the paper's pretrained Table 1 rows; judged by GPT-4.1"
+    }
+  ]
+}
