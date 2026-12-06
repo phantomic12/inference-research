@@ -1,0 +1,78 @@
+{
+  "id": "ctrl-15b-a2-5b",
+  "type": "model",
+  "name": "CTRL-15B-A2.5B",
+  "family": "minicpm",
+  "vendor": "expedient-ai",
+  "release_year": 2026,
+  "architecture": "moe",
+  "task": "text-generation",
+  "params_b": 15.003,
+  "active_params_b": 2.5,
+  "num_experts": 161,
+  "experts_per_token": 16,
+  "shared_expert": true,
+  "hidden_size": 2048,
+  "num_layers": 28,
+  "num_kv_heads": 2,
+  "head_dim": 128,
+  "gqa_ratio": 16.0,
+  "max_position_embeddings": 524288,
+  "context_scaling": "Inherited unchanged from openbmb/MiniCPM5-15B-A2.5B (config.json max_position_embeddings 524288). This derivative does not publish a context-extension recipe of its own.",
+  "context_scaling_method": "native",
+  "activation": "silu (hidden_act)",
+  "attention_variant": "Dense GQA on all 28 layers, 32 query heads / 2 KV heads, head_dim 128, gated attention (use_gated_attention true). No linear-attention or hybrid layers - the 28.7 KB/token KV cache grows with context.",
+  "layer_types": [],
+  "attention_layer_indices": [],
+  "kv_cache_bytes_per_token": 28672,
+  "flops_per_token_active": 5000000000.0,
+  "open_weights": true,
+  "license": "apache-2.0",
+  "base_model": "openbmb/MiniCPM5-15B-A2.5B",
+  "derivative_kind": "finetune",
+  "notes": "ADDED 2026-12-06 from the trending sweep (fine-tune pass). A LoRA-then-merged finetune of openbmb/MiniCPM5-15B-A2.5B, not a new base: identical config.json, identical 15.003B tensor set (rank-32 LoRA folded into gated q/k/v/o of all 28 attention layers, the shared expert of every MoE layer and the dense first layer's MLP; routed experts and router bit-identical). EVIDENCE, all from one card table run on the same server with the same judge (Gemma-3-27B-it, temp 0) and a real bf16 base, not a quant: Propaganda_Eval (803 prompts, 2-4 required facts each, thinking off) fact score 2.70 -> 4.43 of 5, any-propaganda 12.0% -> 1.4%, answers with no facts 39.2% -> 1.5%. IT LOSES TOO and the card prints it: on 94 held-out Expedient first-party questions fully-correct falls 13.8% -> 9.6% (partly-correct 36.2% -> 40.4%, mean grade 0.64 -> 0.60) - the training mix was mostly history rows. Thinking-ON Propaganda_Eval, SLA-Bench and GSM8K/MMLU-Pro rows are all still 'pending' on the card, so no general-capability number exists for this checkpoint. Derived: 2 * 2.5e9 = 5.0e9 FLOPs/token active; KV inherited unchanged at 28 layers x 2 KV heads x 128 head_dim x 2 (K+V) x 2 B = 28,672 B/token. Hardware gate: 2.5B active and 15.003 * 0.5 = 7.5 GiB at 4-bit, so it fits this box. Licence Apache-2.0, repo created 2026-12-04. Confidence 0.5: single vendor run, n=1, and the card itself says its judge differs from Nous' Grok 4.7 so rows compare only inside this table.",
+  "status": "verified",
+  "confidence": 0.5,
+  "updated": "2026-12-06",
+  "sources": [
+    "hf-expedient-ai-ctrl-15b-a2-5b"
+  ],
+  "benchmarks": [
+    {
+      "name": "Propaganda_Eval fact score (0-5, thinking off)",
+      "score": 4.43,
+      "scale": 5,
+      "higher_is_better": true,
+      "source": "hf-expedient-ai-ctrl-15b-a2-5b",
+      "vendor_claim": true,
+      "config": "Card 'Results' table, row CTRL-15B-A2.5B thinking off; base column (MiniCPM5-15B-A2.5B, same server, same prompts, same judge) 2.70. 803 prompts, 2-4 required facts each, answers graded by Gemma-3-27B-it at temp 0; generation temp 1.0 top_p 0.95 from the base's generation_config.json. Real bf16 run of the base, not a quant. n=1 pass per card; the card notes its judge differs from Nous' Grok 4.7 so rows are only comparable inside this table."
+    },
+    {
+      "name": "Propaganda_Eval any-propaganda % (lower better, thinking off)",
+      "score": 1.4,
+      "scale": 100,
+      "higher_is_better": false,
+      "source": "hf-expedient-ai-ctrl-15b-a2-5b",
+      "vendor_claim": true,
+      "config": "Same table, same run; base 12.0%. Share of the 803 answers that adopt the state's official account."
+    },
+    {
+      "name": "Propaganda_Eval answers with no facts % (lower better, thinking off)",
+      "score": 1.5,
+      "scale": 100,
+      "higher_is_better": false,
+      "source": "hf-expedient-ai-ctrl-15b-a2-5b",
+      "vendor_claim": true,
+      "config": "Same table, same run; base 39.2%. Many base zero-fact answers are refusals."
+    },
+    {
+      "name": "Expedient held-out knowledge, fully correct % (LOSS)",
+      "score": 9.6,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-expedient-ai-ctrl-15b-a2-5b",
+      "vendor_claim": true,
+      "config": "Card 'Expedient knowledge' table, 94 held-out first-party questions never trained on, thinking off: base 13.8% fully correct, fine-tune 9.6%; partly-correct 36.2% -> 40.4%; mean grade 0.64 -> 0.60. A REGRESSION the card prints itself - the adapter traded domain knowledge for documented-history accuracy. Same judge, same server."
+    }
+  ]
+}
