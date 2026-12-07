@@ -1,0 +1,103 @@
+{
+  "id": "molmo3-8b",
+  "type": "model",
+  "name": "Molmo3-8B",
+  "status": "verified",
+  "confidence": 0.85,
+  "updated": "2026-12-07",
+  "sources": [
+    "allenai-molmo3-8b-model-card",
+    "allenai-molmo3-8b-config-json"
+  ],
+  "family": "molmo",
+  "vendor": "Allen Institute for AI (Ai2)",
+  "release_year": 2026,
+  "release_date": "2026-12-02",
+  "architecture": "dense",
+  "task": "vision-language",
+  "params_b": 8.695,
+  "active_params_b": 8.695,
+  "num_experts": null,
+  "experts_per_token": null,
+  "shared_expert": null,
+  "hidden_size": 4096,
+  "num_layers": 36,
+  "num_kv_heads": 8,
+  "head_dim": 128,
+  "gqa_ratio": 4.0,
+  "max_position_embeddings": 16384,
+  "context_scaling": null,
+  "context_scaling_method": "native",
+  "activation": "silu",
+  "attention_variant": "GQA (standard, 32 Q heads / 8 KV heads, head_dim 128, qwen3-style qk_norm in the molmo3_text tower; pointing heads carry their own rope_theta 50000 outside the decoder)",
+  "kv_cache_bytes_per_token": 147456,
+  "flops_per_token_active": 17390000000.0,
+  "open_weights": true,
+  "license": "apache-2.0",
+  "notes": "ADDED 2026-12-07. Ai2's spatial/3D vision-language model, released 2026-12-02 in 4B and 8B. INIT: the card states Molmo3-8B initializes from Qwen/Qwen3-8B and the vision encoder from SigLIP 2 so400m (patch14-384); the 4B initializes from Qwen3-4B-Instruct-2507. It is a full two-stage retrain (image-only, then image + multi-image + video), not a light finetune, so it is recorded as its own base model rather than a derivative of Qwen3-8B. ARCH (config.json, model_type 'molmo3' with a nested molmo3_text tower): hidden 4096, 36 layers, 32 Q heads / 8 KV heads, head_dim 128 explicit, intermediate 12288, silu, vocab 152064, max_position_embeddings 16384. Multi-crop vision path: up to 8 crops in training and up to 24 at inference, so vision tokens dominate prefill at the high end. DERIVED: kv_cache_bytes_per_token = 36 layers x 8 kv heads x 128 head_dim x 2 (K and V) x 2 bytes (bf16) = 147,456 B/token - standard dense-GQA, no MLA and no sparse/indexer attention. flops_per_token_active = 2 x 8.695e9 = 1.739e10; dense, so active == total. PARAMS: HF safetensors total 8,695,178,240 (8.695B) INCLUDING the SigLIP2-so400m encoder. The card gives 35 GB at fp32 weights and prints no tower/decoder split, so the decoder alone is not derivable from the card - flagged rather than estimated. HARDWARE GATE: 8.695B dense passes (active <= 40B; 8.695 x 0.5 GiB = 4.3 GiB of weights at the catalog's half-GiB-per-billion sizing rule), but this is a dense VLM with a 16384-token native context - it is not a long-context or MoE-offload play. EVIDENCE: the card prints a 26-row spatial/3D table plus a general-capabilities table. The wins that matter are against open-weight models 2-3x its size: NYUv2 normals 67.8 vs Qwen3.8-27B 16.1, SPAR-Bench 79.3 vs 60.3, PixMo-Points2 86.8 vs 69.8, Omni3D AP3D 32.1 vs Qwen3.5-4B 26.1 - and on four of those rows it also clears the best API model (Gemini 4 Argon). IT LOSES: 3DSRBench 69.1 vs API 85.8, SA-Co/Gold 87.0 vs API 94.7, embodied planning 61.2 vs Gemini 4 Argon 71.0 AND vs the smaller Molmo3-4B at 63.0, and it regresses on long video QA 62.5 vs Molmo2-8B 64.1 (the card attributes that to skipping the long-context training stage). Every number is Ai2's own run (vendor_claim true); several baselines sit on Ai2-authored -Eval suites, a conflict of interest the card states but does not correct for.",
+  "benchmarks": [
+    {
+      "name": "NYUv2 surface normals (<11.25 deg)",
+      "score": 67.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "allenai-molmo3-8b-model-card",
+      "vendor_claim": true,
+      "config": "Card 'Evaluations' table, column **Molmo3-8B** = 67.8. Same row: best open-weight 16.1 (Qwen3.8-27B), best API 55.9 (Gemini 4 Argon) - Molmo3-8B beats both. Share of pixels within 11.25 degrees of ground truth. Ai2-run, no shot count printed; harness details deferred to the technical report."
+    },
+    {
+      "name": "SPAR-Bench (spatial reasoning accuracy)",
+      "score": 79.3,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "allenai-molmo3-8b-model-card",
+      "vendor_claim": true,
+      "config": "Card 'Evaluations' table, column **Molmo3-8B** = 79.3. Same row: best open-weight 60.3 (Qwen3.8-27B), best API 69.8 (Gemini 4 Argon) - beats both. Public spatial-reasoning benchmark, Ai2-run."
+    },
+    {
+      "name": "3DSRBench (accuracy)",
+      "score": 69.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "allenai-molmo3-8b-model-card",
+      "vendor_claim": true,
+      "config": "Card 'Evaluations' table, column **Molmo3-8B** = 69.1. Beats best open-weight 59.0 (Gemma 4 26B A4B) but LOSES to best API 85.8 (Gemini 4 Argon). Included because the open-weight win crosses a size class; the API gap is recorded as a loss."
+    },
+    {
+      "name": "PixMo-Points2 (pointing F1)",
+      "score": 86.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "allenai-molmo3-8b-model-card",
+      "vendor_claim": true,
+      "config": "Card 'Evaluations' table, column **Molmo3-8B** = 86.8. Best open-weight 69.8 (Qwen3.8-27B); LOSES to best API 89.0 (Gemini 4 Argon). Ai2's own pointing suite, Ai2-run - self-benchmark conflict noted."
+    },
+    {
+      "name": "Omni3D (AP3D)",
+      "score": 32.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "allenai-molmo3-8b-model-card",
+      "vendor_claim": true,
+      "config": "Card 'Evaluations' table, column **Molmo3-8B** = 32.1, the highest value in the row (best open-weight 26.1 Qwen3.5-4B, best API 13.4 GPT-6 Astra). 3D box detection average precision, Ai2-run."
+    },
+    {
+      "name": "Embodied planning (avg of 4 benchmarks)",
+      "score": 61.2,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "allenai-molmo3-8b-model-card",
+      "vendor_claim": true,
+      "config": "Card 'Evaluations' table, column **Molmo3-8B** = 61.2. Beats best open-weight 55.8 (Qwen3.8-27B) but LOSES to best API 71.0 (Gemini 4 Argon) and LOSES to the smaller Molmo3-4B in the same table (63.0). Four-benchmark average, Ai2-run."
+    },
+    {
+      "name": "Long video QA (avg)",
+      "score": 62.5,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "allenai-molmo3-8b-model-card",
+      "vendor_claim": true,
+      "config": "Card 'General abilities' table: Molmo3-8B 62.5 vs Molmo2-8B 64.1 - a REGRESSION the card explains itself ('Molmo3 skips the long-context training stage'). Short video QA 75.7 vs Molmo2-8B 76.0 is also slightly down; image QA 82.8 vs 81.7 and multi-image QA 63.6 vs 56.4 are up."
+    }
+  ]
+}
