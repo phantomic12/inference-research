@@ -177,7 +177,15 @@ def num(s):
         return None
     if isinstance(s, (int, float)):
         return float(s)
-    m = re.search(r'-?\d+(?:\.\d+)?', str(s).replace(',', ''))
+    t = str(s).replace(',', '')
+    # A cell that prints a fraction AND a percentage ("29/30 (`96.67%`)",
+    # "145/150 (`96.67%`)") must yield the percentage. Reading the first number
+    # of the cell returns the numerator, which then reads as a 96.67 -> 29
+    # mismatch that is purely a parsing artefact.
+    m = re.search(r'(\d+(?:\.\d+)?)\s*%', t)
+    if m:
+        return float(m.group(1))
+    m = re.search(r'-?\d+(?:\.\d+)?', t)
     return float(m.group(0)) if m else None
 
 def hint_words(bms):

@@ -1,0 +1,161 @@
+{
+  "id": "qwen4-35b-a3b",
+  "type": "model",
+  "name": "Qwen4-35B-A3B",
+  "family": "qwen4",
+  "vendor": "Alibaba Qwen",
+  "release_year": 2026,
+  "release_date": "2026-12-03",
+  "architecture": "hybrid-attention-ssm",
+  "task": "vision-language",
+  "params_b": 56.823,
+  "active_params_b": 3.107,
+  "num_experts": 256,
+  "experts_per_token": 8,
+  "shared_expert": true,
+  "hidden_size": 2048,
+  "num_layers": 40,
+  "num_kv_heads": 2,
+  "head_dim": 256,
+  "gqa_ratio": 8.0,
+  "max_position_embeddings": 1048576,
+  "context_scaling": "native 1,048,576; mrope interleaved, partial rotary factor 0.25, rope_theta 1e7, no yarn/ntk factor",
+  "context_scaling_method": "mrope",
+  "activation": "silu",
+  "attention_variant": "hybrid: Gated DeltaNet linear attention with Qwen Sparse Attention (QSA) every 4th layer (10 of 40); QSA selects up to 512 indexer groups of 4 tokens, i.e. up to 2,048 tokens per query; partial RoPE",
+  "kv_cache_bytes_per_token": 20480,
+  "flops_per_token_active": 6214000000.0,
+  "open_weights": true,
+  "license": "Apache-2.0",
+  "layer_types": [
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention"
+  ],
+  "attention_layer_indices": [3, 7, 11, 15, 19, 23, 27, 31, 35, 39],
+  "notes": "ADDED 2026-12-08 by the trending sweep. HF API createdAt 2026-12-03T02:45:46Z, card lastModified 2026-12-07 (MTP module refresh only; the card says main weights are unchanged). First Qwen4-series open release; the catalog already had Qwen3.8-27B and Qwen3.8-Flash-Next but no Qwen4 record at all. IT BEATS THE A3B-MoE CLASS BEST on three tests and LOSES one. Wins: DeepSWE v1.1 61.8 vs class best Inkling-2-Mini 48.2 (+13.6); NL2Repo 51.7 vs class best Ornith-1.5-35B-A3B 46.2 (+5.5); Terminal Bench 4.1 21.2 vs catalog best DaisyRose-27B 12.0 (+9.2, though DaisyRose is a dense 27.8B, not an A3B). LOSSES, recorded so the record is not one-sided: GPQA 86.9 loses to Ornith-1.5-35B-A3B 89.2 and to SIQ-1-35B 90.2 (bf16 full eval); and on DeepSWE v1.1 it also loses to the dense 27.8B VeriLoop E2 at 64.6 and to dense Nanbeige4.3-33B at 65.5 on the bare 'DeepSWE' row. It does NOT beat the whole 25-40B band, only the A3B-MoE sub-class. PARAMS: safetensors total 56,823,261,843 BF16 (35B main + 20.48B per-layer n-gram embedding table + about 2B MTP). ACTIVE 3.107B is DERIVED, not printed: experts 9 of 256 per layer (8 routed + 1 shared) x 3 x 2048 x 512 x 40 layers = 1.132B; QSA 10 layers (q 2048x16x256, kv 2x256, o, plus indexer 4x128 q and 1x128 k) = 0.202B; Gated DeltaNet 30 layers (16 key heads x128, 32 value heads x128, in/out proj + conv k=4) = 0.756B; input embedding 248320x2048 plus untied output head 248320x2048 = 1.017B; PLE 16 lookups x 2048 = 0.03M. The CARD rounds this to '3B activated'; the HF blog post says '~3.8B active parameters per token'. The two vendor figures disagree by about 0.7B and the card's 3B is closer to the arithmetic above. Treat 3.107 as this repo's derivation and both vendor figures as claims. KV: the recorded 20480 bytes per token counts only the 10 full-attention layers that hold a per-token cache (2 kv heads x 256 x 2 for K and V x 2 bytes); the 30 linear-attention layers hold a fixed recurrent state. The QSA indexer additionally caches one shared key head x 128 x 2 bytes per full-attention layer = 2560 bytes per token, so the true per-token cost is about 22.5 KiB. The recorded figure is the attention cache only, on the same convention as qwen3-8-27b. GEOMETRY from config.json text_config fetched 2026-12-08: hidden 2048, 40 layers, layer_types 30 linear_attention + 10 full_attention at full_attention_interval 4 (indices 3,7,...,39), num_attention_heads 16, num_key_value_heads 2, head_dim 256, moe_intermediate_size 512, shared_expert_intermediate_size 512, num_experts 256, num_experts_per_tok 8, silu, vocab 248320 (padded), tie_word_embeddings false, max_position_embeddings 1048576. Gated residual: hc_count 4 branches, hc_lowrank 256. QSA: indexer_budget 2048, indexer_compress_ratio 4, indexer_n_heads 4, indexer_kv_heads 1, indexer_head_dim 128. PLE: one table at layer 2, 10,000,000 n-gram rows x 2048 = 20.48B params, 16 rows read per token. MTP: 1 hybrid layer. Vision tower separate: depth 27, hidden 1152, patch 16, spatial_merge 2, temporal_patch 2, out_hidden_size 2048. flops_per_token_active = 2 x 3.107e9 = 6.21 GFLOP, the schema one-pass approximation; the linear layers are not 2 FLOPs per parameter so treat it as the convention, not a profile. EVIDENCE QUALITY, READ BEFORE CITING A NUMBER: the card publishes its benchmark table as a PNG chart (qianwen-res.oss-cn-beijing.aliyuncs.com/qwen4-35ba3b/score.png, 5400x3600), NOT as text or HTML. There is no markdown or HTML table row anywhere in the README. Every score in the benchmarks array was read off that image by OCR plus bar-geometry checks and is plus/minus 0.5 at this resolution. The column mapping was validated four independent ways before any number was written: the chart's Qwen3.8-27B column reads DeepSWE v1.1 42.2, GPQA 89.2 and Terminal Bench 4.1 5.6, and its Inkling-2-Mini column reads DeepSWE v1.1 48.2, and all four match rows already in data/models/qwen3-8-27b.json, inkling-2-mini.json and daisyrose-27b.json exactly, which fixes which bar is which model. The card's own footnotes say Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1 and AutomationBench-AA are cited from Artificial Analysis, and APEX Agents v1.1 from the Mercor leaderboard, so those five are third-party numbers republished by the vendor, not Qwen's own runs; they carry vendor_claim true because the vendor chose and transcribed them, but a reader should treat them as AA/Mercor harnesses. Work360 is Qwen's own built-in benchmark. DEPLOYMENT: card names transformers, vLLM, SGLang, TokenSpeed, llama.cpp, ollama, MLX and LiteRT-LM, plus a tokenizer that needs tiktoken and trust_remote_code. Weights ship BF16, FP8 (Qwen/Qwen4-35B-A3B-FP8) and community NVFP4, GGUF and EXL3 cuts. Runs 1M context natively with the MTP drafter. The card's context advice: 262,144 reasoning tokens plus 131,072 final-answer tokens inside the 1M window.",
+  "status": "verified",
+  "confidence": 0.74,
+  "updated": "2026-12-08",
+  "sources": [
+    "qwen-qwen4-35b-a3b-model-card",
+    "qwen4-35b-a3b-benchmark-chart-score-png"
+  ],
+  "benchmarks": [
+    {
+      "name": "DeepSWE v1.1",
+      "score": 61.8,
+      "scale": 100.0,
+      "higher_is_better": true,
+      "source": "qwen4-35b-a3b-benchmark-chart-score-png",
+      "vendor_claim": true,
+      "config": "Read by OCR off the card's benchmark PNG (multi-panel bar grid), plus/minus 0.5 at 5400x3600. Column 'Qwen4-35B-A3B'. Card default reasoning_effort=high, preserve_thinking on; no harness footnote printed for this panel. Column validated: the same panel's Qwen3.8-27B bar reads 42.2, matching data/models/qwen3-8-27b.json DeepSWE 1.1 = 42.2 exactly. BEATS class best Inkling-2-Mini 48.2; LOSES to dense VeriLoop E2 64.6."
+    },
+    {
+      "name": "NL2Repo",
+      "score": 51.7,
+      "scale": 100.0,
+      "higher_is_better": true,
+      "source": "qwen4-35b-a3b-benchmark-chart-score-png",
+      "vendor_claim": true,
+      "config": "Read by OCR off the card's benchmark PNG, plus/minus 0.5. Column 'Qwen4-35B-A3B'. Card default reasoning_effort=high; no harness footnote printed for this panel. BEATS class best Ornith-1.5-35B-A3B 46.2; LOSES to dense Nanbeige4.3-33B 53.0."
+    },
+    {
+      "name": "Terminal Bench 4.1",
+      "score": 21.2,
+      "scale": 100.0,
+      "higher_is_better": true,
+      "source": "qwen4-35b-a3b-benchmark-chart-score-png",
+      "vendor_claim": true,
+      "config": "Read by OCR off the card's benchmark PNG, plus/minus 0.5. Column 'Qwen4-35B-A3B'. Card footnote 1: this row is cited from Artificial Analysis, so it is AA's harness, not Qwen's. BEATS catalog best DaisyRose-27B 12.0. Column validated: the same panel's Qwen3.8-27B bar reads 5.6, matching the base column in data/models/daisyrose-27b.json."
+    },
+    {
+      "name": "GPQA",
+      "score": 86.9,
+      "scale": 100.0,
+      "higher_is_better": true,
+      "source": "qwen4-35b-a3b-benchmark-chart-score-png",
+      "vendor_claim": true,
+      "config": "Read by OCR off the card's benchmark PNG, plus/minus 0.5. Column 'Qwen4-35B-A3B'. LOSES to Ornith-1.5-35B-A3B 89.2 and SIQ-1-35B 90.2 (bf16 full eval). Column validated: the same panel's Qwen3.8-27B bar reads 89.2, matching data/models/qwen3-8-27b.json GPQA Diamond = 89.2 exactly. The card labels this row 'GPQA' while sibling cards print 'GPQA Diamond'; treated here as the same diamond subset."
+    },
+    {
+      "name": "APEX Agents v1.1",
+      "score": 59.0,
+      "scale": 100.0,
+      "higher_is_better": true,
+      "source": "qwen4-35b-a3b-benchmark-chart-score-png",
+      "vendor_claim": true,
+      "config": "Read by OCR off the card's benchmark PNG, plus/minus 0.5. Column 'Qwen4-35B-A3B'. Card footnote 2: cited from the Mercor APEX Agents leaderboard, not a Qwen run. No prior catalog record exists for this test, so this is a first entry, not a class win."
+    },
+    {
+      "name": "AutomationBench-AA",
+      "score": 57.9,
+      "scale": 100.0,
+      "higher_is_better": true,
+      "source": "qwen4-35b-a3b-benchmark-chart-score-png",
+      "vendor_claim": true,
+      "config": "Read by OCR off the card's benchmark PNG, plus/minus 0.5. Column 'Qwen4-35B-A3B'. Card footnote 1: cited from Artificial Analysis. LOSES to Ling-3.2-Air 61.0, but that is a 127.9B model, not a size-class peer."
+    },
+    {
+      "name": "FrontierCode-AA 2.0",
+      "score": 16.1,
+      "scale": 100.0,
+      "higher_is_better": true,
+      "source": "qwen4-35b-a3b-benchmark-chart-score-png",
+      "vendor_claim": true,
+      "config": "Read by OCR off the card's benchmark PNG, plus/minus 0.5. Column 'Qwen4-35B-A3B'. Card footnote 1: cited from Artificial Analysis. First catalog entry for this test."
+    },
+    {
+      "name": "HealthBench Professional",
+      "score": 47.4,
+      "scale": 100.0,
+      "higher_is_better": true,
+      "source": "qwen4-35b-a3b-benchmark-chart-score-png",
+      "vendor_claim": true,
+      "config": "Read by OCR off the card's benchmark PNG, plus/minus 0.5. Column 'Qwen4-35B-A3B'. LOSES to Ling-3.1-Flash 65.35, a 560B model."
+    },
+    {
+      "name": "Work360",
+      "score": 42.9,
+      "scale": 100.0,
+      "higher_is_better": true,
+      "source": "qwen4-35b-a3b-benchmark-chart-score-png",
+      "vendor_claim": true,
+      "config": "Read by OCR off the card's benchmark PNG, plus/minus 0.5. Column 'Qwen4-35B-A3B'. Card footnote 3: Work360 is Qwen's own built-in benchmark for industrial and professional workflows, so this is a vendor-designed test with no external peer scores. LOSES in-panel to Qwen3.8-Flash-Next 43.7, a 180B model."
+    },
+    {
+      "name": "Chartography",
+      "score": 27.8,
+      "scale": 100.0,
+      "higher_is_better": true,
+      "source": "qwen4-35b-a3b-benchmark-chart-score-png",
+      "vendor_claim": true,
+      "config": "Read by OCR off the card's benchmark PNG, plus/minus 0.5. Column 'Qwen4-35B-A3B'. Card footnote 4: Qwen's own scores were obtained with min_pixels set to 4096x32x32, so this row is not directly comparable to a default-resolution run. First catalog entry for this test."
+    },
+    {
+      "name": "VideoIndex",
+      "score": 52.9,
+      "scale": 100.0,
+      "higher_is_better": true,
+      "source": "qwen4-35b-a3b-benchmark-chart-score-png",
+      "vendor_claim": true,
+      "config": "Read by OCR off the card's benchmark PNG, plus/minus 0.5. Column 'Qwen4-35B-A3B'. First catalog entry for this test."
+    },
+    {
+      "name": "AA-Briefcase v1.1 (Elo)",
+      "score": 1486.0,
+      "scale": 2000.0,
+      "higher_is_better": true,
+      "source": "qwen4-35b-a3b-benchmark-chart-score-png",
+      "vendor_claim": true,
+      "config": "Read by OCR off the card's benchmark PNG, plus/minus 0.5. Column 'Qwen4-35B-A3B'. Card footnote 1: cited from Artificial Analysis. Elo scale, not a percentage: do not average this with the percent rows. LOSES in-panel to Qwen3.8-Flash-Next 1567."
+    }
+  ]
+}
