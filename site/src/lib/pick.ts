@@ -135,3 +135,33 @@ export function slugIndex(p: Pick): {
   }
   return out;
 }
+
+/**
+ * Slug per hardware x task, unique by construction. slugIndex()'s scheme collides
+ * (RTX 4090 and 3090 are both "nvidia-24gb-*", every CPU-only row is "0gb-*"), so
+ * the first combination to claim a canonical slug keeps it and the rest fall back
+ * to their hardware id. Returns "h\0t" -> slug.
+ *
+ * Lives here rather than in the page because Astro hoists getStaticPaths into its
+ * own chunk, where frontmatter functions and consts are not in scope.
+ */
+export function slugMapFor(p: Pick): Map<string, string> {
+  const canonical = new Map(slugIndex(p).map((e) => [`${e.h}\0${e.t}`, e.slug]));
+  const used = new Set<string>();
+  const map = new Map<string, string>();
+  for (const hw of p.hardware) {
+    for (const task of p.tasks) {
+      const key = `${hw.id}\0${task.id}`;
+      const wanted = canonical.get(key) ?? `${hw.id}-${task.id}`.toLowerCase();
+      let slug = wanted;
+      let n = 2;
+      while (used.has(slug)) {
+        slug = `${wanted}-${n}`;
+        n += 1;
+      }
+      used.add(slug);
+      map.set(key, slug);
+    }
+  }
+  return map;
+}

@@ -2,76 +2,107 @@
 import Base from '../layouts/Base.astro';
 import StatusBadge from '../components/StatusBadge.astro';
 import { META, PRIMARY_TYPES, docUrl, typeUrl } from '../lib/data';
+import { answersFor, hardwareById, loadPick, slugFor, taskById } from '../lib/pick';
 
 const contested = (META.status.contested ?? 0).toLocaleString();
 const draft = (META.status.draft ?? 0).toLocaleString();
 const verified = (META.status.verified ?? 0).toLocaleString();
 const deprecated = (META.status.deprecated ?? 0).toLocaleString();
 
+// Live proof: the top recommendation for RTX 4090 / coding / solo, read from
+// pick.json at build time through the typed loader (lib/pick.ts). Nothing on
+// this page is typed in by hand, so the example cannot drift from the data.
+const pick = loadPick();
+const hw =
+  hardwareById(pick, 'nvidia-rtx-4090') ??
+  hardwareById(pick, 'rtx-4090') ??
+  pick.hardware.find((h) => /RTX 4090/.test(h.label));
+const task = taskById(pick, 'coding');
+const user = pick.users.find((u) => u.id === 'solo');
+const answer = hw ? answersFor(pick, hw.id, 'coding', 'solo') : undefined;
+const top = answer && !answer.no_fit ? answer.results[0] : undefined;
+const proofSlug = hw ? slugFor(pick, hw.id, 'coding') : null;
+const caveat =
+  typeof pick.method.caveat === 'string'
+    ? pick.method.caveat
+    : 'Tokens/s is a bandwidth estimate, not a measurement.';
+
 // The decision docs are a secondary path for readers who want the argument,
 // not the answer. 00-index.md is generated and deliberately not rendered.
 const headlineDocs = META.docs.filter((d) => /^(01|02|03|04|05)/.test(d.slug));
+const base = import.meta.env.BASE_URL;
 ---
 
 <Base
   title="inference-research"
-  description={`${META.total.toLocaleString()} cited records on inference hardware, engines, quantization, benchmarks and traps. ${contested} contested, ${draft} draft.`}
+  description={`Pick the model, quant, engine and hardware for your own machine, with sources for every number. ${META.total.toLocaleString()} cited records behind the answers. ${contested} contested, ${draft} draft.`}
 >
   <main class="wrap" data-pagefind-body>
     <meta data-pagefind-meta="type" content="page" />
+
     <section class="hero">
-      <h1>Find the model worth running.</h1>
+      <h1>What should you run on your own machine?</h1>
       <p>
-        Open-weight models ranked on the agentic and coding benchmarks that still
-        separate them, filtered to what actually fits your machine.
-      </p>
-      <p style="margin-top:var(--space-4)">
-        <a
-          class="primary-link"
-          href={`${import.meta.env.BASE_URL}agentic/`}
-          style="display:inline-block;padding:var(--space-2) var(--space-4);border:1px solid var(--accent);border-radius:var(--radius-sm);background:var(--accent);color:var(--bg);font-weight:600"
-        >Agentic ranking <span aria-hidden="true">→</span></a>
+        Pick the model, quant, engine and hardware for your own machine, with a
+        source for every number.
       </p>
     </section>
 
-    <section class="section">
-      <h2>Start from a question</h2>
+    <section class="section" aria-label="Start with your question">
+      <h2>Start with your question</h2>
       <div class="doclist">
-        <a class="doccard" href={`${import.meta.env.BASE_URL}agentic/`}>
-          <span class="t">Which model for agentic work?</span>
-          <span class="m">the ranking, with the trade-offs shown</span>
+        <a class="doccard" href={`${base}pick/`}>
+          <span class="t">I have a GPU — what do I run?</span>
+          <span class="m">top picks for your VRAM, task and users</span>
         </a>
-        <a class="doccard" href={`${import.meta.env.BASE_URL}worth/`}>
-          <span class="t">Does it fit my machine?</span>
-          <span class="m">size, quant and VRAM</span>
+        <a class="doccard" href={`${base}hardware/`}>
+          <span class="t">I am buying hardware</span>
+          <span class="m">what to buy for a budget, and what it runs</span>
         </a>
-        <a class="doccard" href={`${import.meta.env.BASE_URL}cost/`}>
-          <span class="t">What does serving cost?</span>
-          <span class="m">supply × benchmark → USD/Mtok</span>
-        </a>
-        <a class="doccard" href={`${import.meta.env.BASE_URL}compat/`}>
-          <span class="t">Does engine X support model Y?</span>
-          <span class="m">families × engines</span>
+        <a class="doccard" href={`${base}engines/`}>
+          <span class="t">Which engine?</span>
+          <span class="m">match your hardware and quant to an engine</span>
         </a>
       </div>
     </section>
 
-    <section class="section">
-      <h2>Decision docs</h2>
+    <section class="section" aria-label="Example answer from the live data">
+      <h2>
+        A real answer, from the data
+        {hw && task && user ? `: ${task.label} on ${hw.label}, ${user.label.toLowerCase()}` : ''}
+      </h2>
+      {top && hw ? (
+        <article class="doccard proof">
+          <span class="t">{top.name}</span>
+          <span class="m">
+            {top.quant_label} · {top.engine} · ~{top.est_tok_s} tok/s estimated ·{' '}
+            {top.footprint_gib} GiB
+          </span>
+          <span class="m">{top.why}</span>
+          <span class="m">Trade-off: {top.give_up}</span>
+          {proofSlug && (
+            <p style="margin:var(--space-3) 0 0">
+              <a href={`${base}pick/${proofSlug}/`}>See the full recommendation →</a>
+            </p>
+          )}
+          <p class="hint" style="margin:var(--space-3) 0 0">
+            {caveat} Generated {pick.generated}.
+          </p>
+        </article>
+      ) : (
+        <p>
+          No fitting recommendation for this example in the current data.{' '}
+          <a href={`${base}pick/`}>Open Pick and choose your own hardware and task →</a>
+        </p>
+      )}
+    </section>
+
+    <section class="section" aria-label="The evidence behind the answers">
+      <h2>The evidence behind the answers</h2>
       <p class="hint">
-        Longer arguments written from the records, citing record ids inline.
+        The corpus each recommendation is drawn from — records, and the sources
+        behind them.
       </p>
-      <div class="doclist" style="margin-top:.75rem">
-        {headlineDocs.map((d) => (
-          <a class="doccard" href={docUrl(d.slug)}>
-            <span class="t">{d.title.replace(/^\d\d\s+—\s+/, '')}</span>
-            <span class="m">{d.slug}</span>
-          </a>
-        ))}
-      </div>
-    </section>
-
-    <section class="section" style="margin-bottom:var(--space-6)" aria-label="Corpus at a glance">
       <div class="statusbar">
         <StatusBadge status="verified" confidence={META.mean_confidence} />
         <span style="font-size:var(--text-xs);color:var(--fg-dim)">
@@ -93,5 +124,43 @@ const headlineDocs = META.docs.filter((d) => /^(01|02|03|04|05)/.test(d.slug));
         </a>
       </div>
     </section>
+
+    <section class="section" style="margin-bottom:var(--space-6)">
+      <h2>Decision docs</h2>
+      <p class="hint">
+        Longer arguments written from the records, citing record ids inline.
+      </p>
+      <div class="doclist" style="margin-top:.75rem">
+        {headlineDocs.map((d) => (
+          <a class="doccard" href={docUrl(d.slug)}>
+            <span class="t">{d.title.replace(/^\d\d\s+—\s+/, '')}</span>
+            <span class="m">{d.slug}</span>
+          </a>
+        ))}
+      </div>
+    </section>
   </main>
+
+  <style>
+    .proof {
+      border-color: var(--accent-dim);
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .proof .m {
+      display: block;
+      margin-top: var(--space-1);
+    }
+    .doccard:focus-visible,
+    .stat:focus-visible,
+    .proof a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    @media (max-width: 30rem) {
+      .proof {
+        padding: var(--space-3);
+      }
+    }
+  </style>
 </Base>

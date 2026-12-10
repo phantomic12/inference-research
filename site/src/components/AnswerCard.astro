@@ -1,28 +1,162 @@
 ---
 /**
- * One recommendation card: model, quant, engine, footprint, estimate, and the
- * trade-off. Stub — the full version is owned by the AnswerCard stream; keep the
- * markup contract (data attributes) stable because /pick/'s client script
- * rebuilds this same structure in the browser.
+ * One recommendation card.
+ *
+ * The scan order is deliberate: what it is (name), what you run (quant, engine),
+ * how fast (estimate), where it lives (VRAM vs RAM), why it won, what it costs you.
+ * The page's client script rebuilds this exact structure in the browser — if you
+ * change the markup here, change buildCard() in site/src/pages/pick.astro to match.
  */
 import type { Result } from '../lib/pick';
 
 interface Props {
   r: Result;
   hwLabel?: string;
+  rank?: number;
 }
 
-const { r, hwLabel } = Astro.props;
+const { r, hwLabel, rank } = Astro.props;
 const base = import.meta.env.BASE_URL;
+
+const inVram = r.fit === 'gpu';
+const memLine = inVram
+  ? `${r.resident_gib ?? r.footprint_gib} GiB in VRAM`
+  : `${r.resident_gib ?? 0} GiB VRAM + ${r.spill_gib ?? 0} GiB system RAM`;
+const fitLabel = inVram ? 'fits in VRAM' : r.fit === 'ram' ? 'runs from RAM' : 'experts in RAM';
 ---
-<article class="doccard answer-card" data-answer-card data-model={r.model_id}>
-  <span class="t">{r.name}</span>
-  <span class="m">
-    {r.quant_label} · {r.engine} · ~{r.est_tok_s} tok/s estimated
-    {hwLabel ? ` on ${hwLabel}` : ''}
-  </span>
-  <span class="m">{r.footprint_gib} GiB · capability {r.capability}</span>
-  <span class="m">{r.why}</span>
-  <span class="m">Gives up: {r.give_up}</span>
-  <a href={`${base}${r.record}/`}>record →</a>
+<article
+  class={`doccard answer-card answer-card-${r.fit}`}
+  data-answer-card
+  data-model={r.model_id}
+  data-fit={r.fit}
+>
+  <header class="ac-head">
+    {rank ? <span class="ac-rank" aria-hidden="true">{rank}</span> : null}
+    <span class="t">{r.name}</span>
+    <span class="ac-cap" title="capability score, comparable across models">cap {r.capability}</span>
+  </header>
+
+  <dl class="ac-run">
+    <div><dt>Quant</dt><dd><a href={`${base}quants/`} title="how the quant ladder works">{r.quant_label}</a> ({r.quant_bits}-bit)</dd></div>
+    <div><dt>Engine</dt><dd>{r.engine}</dd></div>
+    <div>
+      <dt>Speed</dt>
+      <dd>
+        <strong>~{r.est_tok_s}</strong> tok/s <span class="ac-est">est.</span>
+        {r.est_tok_s_multi ? <span class="ac-multi">~{r.est_tok_s_multi} tok/s per user when shared</span> : null}
+      </dd>
+    </div>
+    <div>
+      <dt>Memory</dt>
+      <dd>
+        {memLine} <span class={`ac-fit ac-fit-${r.fit}`}>{fitLabel}</span>
+        {hwLabel ? <span class="ac-est"> · {hwLabel}</span> : null}
+      </dd>
+    </div>
+  </dl>
+
+  <p class="ac-why">{r.why}</p>
+  <p class="ac-give"><span class="ac-give-label">Gives up</span> {r.give_up}</p>
+
+  <p class="ac-links">
+    <a href={`${base}${r.record}/`}>model record →</a>
+    <span class="ac-ev">{r.bench_count} benchmarks</span>
+  </p>
 </article>
+
+<style>
+  .answer-card {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-left: 2px solid var(--accent);
+  }
+  .answer-card-offload,
+  .answer-card-ram {
+    border-left-style: dashed;
+  }
+  .ac-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .ac-head .t {
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+  .ac-rank {
+    font-variant-numeric: tabular-nums;
+    color: var(--fg-dim);
+    font-size: var(--text-sm);
+    min-width: 1.2em;
+  }
+  .ac-cap {
+    margin-left: auto;
+    font-size: var(--text-xs);
+    color: var(--fg-dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .ac-run {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+  }
+  .ac-run dt {
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--fg-dim);
+  }
+  .ac-run dd {
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+  .ac-est {
+    color: var(--fg-dim);
+  }
+  .ac-multi {
+    display: block;
+    color: var(--fg-dim);
+    font-size: var(--text-xs);
+  }
+  .ac-fit {
+    font-size: var(--text-xs);
+    border: 1px solid var(--fg-dim);
+    border-radius: var(--radius-sm);
+    padding: 0 0.35em;
+    white-space: nowrap;
+  }
+  .ac-fit-gpu {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .ac-why {
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+  .ac-give {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--fg-dim);
+    border-top: 1px solid var(--border, var(--fg-dim));
+    padding-top: var(--space-2);
+  }
+  .ac-give-label {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .ac-links {
+    display: flex;
+    gap: var(--space-3);
+    align-items: baseline;
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+  .ac-ev {
+    margin-left: auto;
+    color: var(--fg-dim);
+    font-size: var(--text-xs);
+  }
+</style>

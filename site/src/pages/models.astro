@@ -1,0 +1,77 @@
+---
+import Base from '../layouts/Base.astro';
+import { loadPick, answersFor, hardwareById } from '../lib/pick';
+
+const pick = loadPick();
+const base = import.meta.env.BASE_URL;
+
+// One representative hardware row per memory class; results are the solo
+// (/pick/ "Just me") answers for coding and knowledge on that row.
+const GROUPS = [
+  { label: '8 GB', h: 'local-nvidia-rtx-5070' },
+  { label: '12–16 GB', h: 'nvidia-rtx-5080' },
+  { label: '24 GB', h: 'nvidia-rtx-4090' },
+  { label: '32–48 GB', h: 'nvidia-rtx-6000-ada' },
+  { label: '64 GB+', h: 'amd-instinct-mi210' },
+  { label: 'CPU-only', h: 'cpu-64gb' },
+];
+const TASKS = [
+  { id: 'coding', label: 'Coding' },
+  { id: 'knowledge', label: 'Chat & knowledge' },
+];
+---
+
+<Base title="Models by memory" description="The models worth running at each memory size: top solo picks for coding and chat & knowledge, by VRAM / RAM class." nav="models">
+  <main class="wrap">
+    <p>
+      These are the models worth running at each memory size — the top solo picks
+      for coding and for chat &amp; knowledge. See <a href={`${base}worth/`}>/worth/</a>
+      for the full evidence table behind them.
+    </p>
+
+    {
+      GROUPS.map((g) => {
+        const hw = hardwareById(pick, g.h);
+        return (
+          <section class="section">
+            <h2>
+              {g.label} — {hw?.label}
+            </h2>
+            {TASKS.map((t) => {
+              const a = answersFor(pick, g.h, t.id, 'solo');
+              return (
+                <>
+                  <h3>{t.label}</h3>
+                  {a && a.results.length > 0 ? (
+                    <div class="doclist">
+                      {a.results.slice(0, 3).map((r) => (
+                        <a class="doccard" href={`${base}${r.record}/`}>
+                          <span class="t">{r.name}</span>
+                          <span style="display:block;font-size:.8rem;color:var(--fg-dim);margin-top:.15rem">
+                            {r.why}
+                          </span>
+                          <span class="m">
+                            {r.quant_label} · {r.engine} · score {r.score} · ~{r.est_tok_s} tok/s ·{' '}
+                            {r.footprint_gib} GiB
+                          </span>
+                        </a>
+                      ))}
+                    </div>
+                  ) : (
+                    <p class="hint">No solo pick fits on this hardware.</p>
+                  )}
+                </>
+              );
+            })}
+          </section>
+        );
+      })
+    }
+
+    <p class="hint">
+      Footnote: pick.json has no 8 GB hardware row, so the 8 GB class above uses the
+      nearest one, the 12 GB RTX 5070; every other class shows the representative
+      hardware named in its heading.
+    </p>
+  </main>
+</Base>

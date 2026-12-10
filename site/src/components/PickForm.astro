@@ -1,8 +1,13 @@
 ---
 /**
- * The three-question form on /pick/. Stub: renders the controls the page's client
- * script listens to. Every control carries a data-* hook; the page reads them by
- * name, so renaming one breaks the page.
+ * The three-question form on /pick/: task (radio group), hardware (grouped
+ * select), and users (select). Renders fully without JavaScript — the page's
+ * client script only listens to these controls and re-renders the answers on
+ * change. Every control carries a data-* hook the page reads by name, so
+ * renaming one breaks the page.
+ *
+ * Props are passed in by the page (from the typed loaders in ../lib/pick);
+ * this component never imports or fetches pick.json itself.
  */
 import type { Hw, Task } from '../lib/pick';
 
@@ -14,34 +19,254 @@ interface Props {
 }
 
 const { hardware, tasks, users, selected } = Astro.props;
-const sel = selected ?? { h: hardware[0]?.id ?? '', t: tasks[0]?.id ?? '', u: 'solo' };
+
+// Fall back to the first entry of each list when the page passes no (or a
+// stale) selection, so the rendered form always shows a valid default.
+const sel = {
+  h: hardware.some((h) => h.id === selected?.h) ? selected!.h : (hardware[0]?.id ?? ''),
+  t: tasks.some((t) => t.id === selected?.t) ? selected!.t : (tasks[0]?.id ?? ''),
+  u: users.some((u) => u.id === selected?.u) ? selected!.u : (users[0]?.id ?? ''),
+};
+
+/**
+ * Hardware groupings for the <optgroup>s, in display order. Multi-GPU entries
+ * (e.g. "2x4090", label "2x RTX 4090 ...", note mentioning tensor parallel)
+ * carry class "gpu" in the data, so they are detected by id/label/note and
+ * pulled out of the discrete-GPU group.
+ */
+const isMultiGpu = (h: Hw): boolean =>
+  /^\d+\s*[x×]/i.test(h.id) ||
+  /^\d+\s*[x×]/.test(h.label) ||
+  /tensor parallel/i.test(h.note ?? '');
+
+interface HwGroup {
+  key: string;
+  label: string;
+  items: Hw[];
+}
+
+const hwGroups: HwGroup[] = [
+  {
+    key: 'gpu',
+    label: 'Discrete GPU',
+    items: hardware.filter((h) => h.class === 'gpu' && !isMultiGpu(h)),
+  },
+  {
+    key: 'unified',
+    label: 'Unified memory (Apple)',
+    items: hardware.filter((h) => h.class === 'unified'),
+  },
+  {
+    key: 'cpu',
+    label: 'CPU-only',
+    items: hardware.filter((h) => h.class === 'cpu'),
+  },
+  {
+    key: 'multi',
+    label: 'Multi-GPU',
+    items: hardware.filter((h) => isMultiGpu(h)),
+  },
+].filter((g) => g.items.length > 0);
+
+// Anything in a group the data adds later must still be selectable.
+const groupedIds = new Set(hwGroups.flatMap((g) => g.items.map((h) => h.id)));
+const ungrouped = hardware.filter((h) => !groupedIds.has(h.id));
+if (ungrouped.length > 0) {
+  hwGroups.push({ key: 'other', label: 'Other hardware', items: ungrouped });
+}
 ---
 <form class="pick-form" data-pick-form aria-label="Find a model for your machine">
-  <fieldset>
+  <fieldset class="task-fieldset">
     <legend>What are you doing?</legend>
-    {tasks.map((t) => (
-      <label>
-        <input type="radio" name="task" value={t.id} checked={t.id === sel.t} data-pick-task />
-        <span>{t.label}</span>
-      </label>
-    ))}
+    <div class="task-options">
+      {tasks.map((t) => (
+        <div class="task-option">
+          <input
+            type="radio"
+            id={`pick-task-${t.id}`}
+            name="task"
+            value={t.id}
+            checked={t.id === sel.t}
+            data-pick-task
+            aria-describedby={`pick-task-${t.id}-blurb`}
+          />
+          <label for={`pick-task-${t.id}`}>
+            <span class="task-label">{t.label}</span>
+            <span class="task-blurb" id={`pick-task-${t.id}-blurb`}>{t.blurb}</span>
+          </label>
+        </div>
+      ))}
+    </div>
   </fieldset>
 
-  <label>
-    <span>What hardware?</span>
-    <select data-pick-hardware>
-      {hardware.map((h) => (
-        <option value={h.id} selected={h.id === sel.h}>{h.label}</option>
-      ))}
-    </select>
-  </label>
+  <div class="select-row">
+    <div class="control">
+      <label for="pick-hardware">What hardware?</label>
+      <select id="pick-hardware" name="hardware" data-pick-hardware>
+        {hwGroups.map((g) => (
+          <optgroup label={g.label}>
+            {g.items.map((h) => (
+              <option value={h.id} selected={h.id === sel.h}>{h.label}</option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </div>
 
-  <label>
-    <span>Who is it for?</span>
-    <select data-pick-users>
-      {users.map((u) => (
-        <option value={u.id} selected={u.id === sel.u}>{u.label}</option>
-      ))}
-    </select>
-  </label>
+    <div class="control">
+      <label for="pick-users">Who is it for?</label>
+      <select id="pick-users" name="users" data-pick-users>
+        {users.map((u) => (
+          <option value={u.id} selected={u.id === sel.u}>{u.label}</option>
+        ))}
+      </select>
+    </div>
+  </div>
 </form>
+
+<style>
+  .pick-form {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+    max-width: 100%;
+    padding: var(--space-4) var(--space-5);
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .task-fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+
+  .task-fieldset legend,
+  .control > label {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--fg);
+    margin-bottom: var(--space-2);
+  }
+
+  .task-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .task-option {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    min-width: 0;
+    min-height: 44px;
+    padding: var(--space-2) var(--space-3);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  .task-option:hover {
+    border-color: var(--border-strong);
+  }
+
+  /* The checked task reads as selected without relying on colour alone:
+     the border thickens and the label name is also the checked radio. */
+  .task-option:has(input:checked) {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  /* Focus lands on the whole option card, not just the small radio box. */
+  .task-option:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .task-option input {
+    flex: 0 0 auto;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-top: var(--space-1);
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .task-option input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .task-option label {
+    display: block;
+    min-width: 0;
+    cursor: pointer;
+  }
+
+  .task-label {
+    display: block;
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--fg);
+  }
+
+  .task-blurb {
+    display: block;
+    font-size: var(--text-sm);
+    color: var(--fg-dim);
+  }
+
+  .select-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  .control {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .control select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: var(--space-2) var(--space-3);
+    font: inherit;
+    font-size: var(--text-base);
+    color: var(--fg);
+    background: var(--bg);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+  }
+
+  .control select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-color: var(--accent);
+  }
+
+  /* 380px: every control stacks full-width; nothing overflows horizontally. */
+  @media (max-width: 38rem) {
+    .pick-form {
+      padding: var(--space-3) var(--space-4);
+    }
+
+    .task-options,
+    .select-row {
+      flex-direction: column;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .task-option {
+      width: 100%;
+    }
+  }
+</style>
