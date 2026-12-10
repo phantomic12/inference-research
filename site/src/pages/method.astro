@@ -1,0 +1,250 @@
+---
+import Base from '../layouts/Base.astro';
+import { loadPick } from '../lib/pick';
+
+const pick = loadPick();
+const base = import.meta.env.BASE_URL;
+const pickHref = `${base}pick/`;
+---
+
+<Base
+  title="How the numbers work"
+  description="How a recommendation is produced: capability, the 0.35 task nudge, eligibility, the tokens/s bandwidth estimate, the footprint and 0.92 VRAM rule, and the quant ladder."
+  nav="docs"
+  pf={{ type: 'doc', title: 'How the numbers work' }}
+>
+  <main class="wrap" data-pagefind-body>
+    <nav class="breadcrumb">
+      <a href={base}>index</a> / <a href={pickHref}>pick</a> / <span>method</span>
+    </nav>
+
+    <div class="page-head">
+      <h1>How the numbers work</h1>
+      <p class="sub">
+        How a recommendation on <a href={pickHref}>Pick</a> is produced, in the order
+        the code (<code>tools/pick_index.py</code>, which emits
+        <code>site/public/joined/pick.json</code>) applies it: capability, then a task
+        nudge, then eligibility, then whether the model fits, then a speed estimate.
+        In one sentence: tokens/s and capability are estimates built from published
+        bandwidths and vendor-published benchmarks, not measurements on your machine —
+        expect roughly ±30% on speed, and read the rest of this page before trusting
+        any single figure.
+      </p>
+    </div>
+
+    <div class="stat-grid" aria-label="Recommendation set">
+      <span class="stat"><span class="n">{pick.answers.length}</span><span class="l">recommendation answers in pick.json</span></span>
+      <span class="stat"><span class="n">{pick.hardware.length}</span><span class="l">hardware presets</span></span>
+      <span class="stat"><span class="n">{pick.tasks.length}</span><span class="l">tasks (coding, agentic, maths, knowledge)</span></span>
+      <span class="stat"><span class="n">±30%</span><span class="l">expected error on the speed estimate</span></span>
+    </div>
+    <p class="hint">Generated {pick.generated} by <code>tools/pick_index.py</code>. If this page and the code disagree, the code is what generated the numbers.</p>
+
+    <section class="section">
+      <h2>Capability, and why the per-axis score is not used alone</h2>
+      <p>
+        Each model in <code>worth_running.json</code> carries a <strong>capability</strong> score
+        and a score per task axis (coding, agentic, maths, knowledge). Per the catalog's own
+        basis, capability is an evidence-weighted mean across axes: within an axis each
+        benchmark is scored relative to the best result recorded for that benchmark,
+        discounted for saturation and for the age of its leaders, and shrunk toward the
+        catalog median when the evidence behind it is thin. That makes capability
+        comparable between models tested on different suites.
+      </p>
+      <p>
+        A per-axis score on its own is not comparable that way. It is relative to the best
+        result recorded for each benchmark name bucket, so a model that reports only old,
+        thinly covered tests can reach 100. The standing example is
+        <strong>Llama 3.1 8B</strong>: its coding axis is 100.0 in the current catalog,
+        reached from HumanEval and MBPP rows — tests from an earlier era that no longer
+        separate current models. In the current data the point is sharper: Llama 3.1 8B
+        has <strong>no capability score at all</strong> ("not ranked: no discriminating
+        evidence"), so it is excluded from every recommendation before scoring even
+        starts. That is defensible as evidence and useless as a recommendation, which is
+        why ranking never starts from the axis score.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2>The score, and the 0.35 nudge</h2>
+      <p><code>tools/pick_index.py</code> ranks by:</p>
+      <pre><code>score = capability + 0.35 × (task axis − capability)</code></pre>
+      <p>
+        Capability carries the ranking; the task axis only nudges it toward the job you
+        picked. A model 10 points above its own capability on coding gains 3.5 points, not
+        10 — enough to break ties toward specialists, not enough for a saturated-era 100
+        to beat a comparable modern model. If a model has no score for the chosen axis,
+        the score is its capability alone.
+      </p>
+      <p>
+        One adjustment sits on top: a model that only runs by spilling weights out of VRAM
+        is docked points (<strong>−2</strong> if it runs from system RAM,
+        <strong>−8</strong> if it offloads from a GPU), because a spilling configuration
+        is slower and less predictable than one that fits, and should not win on quality
+        alone.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2>Who is eligible at all</h2>
+      <p>Before fit or speed are considered, a model must pass all of these:</p>
+      <ul>
+        <li><strong>bench_count ≥ 4</strong> — at least four reported benchmarks. Fewer, and the evidence is too thin to rank on.</li>
+        <li><strong>Not thin</strong> — its ranking must not rest on one or two axes only.</li>
+        <li><strong>A capability score must exist.</strong> Unranked models (see Llama 3.1 8B above) never appear.</li>
+        <li>
+          <strong>At least one separation-heavy benchmark in the task's axis.</strong> For
+          coding: SWE-bench, LiveCodeBench, and similar current tests. For agentic work:
+          BFCL, Terminal-Bench, OSWorld, and similar. For maths: AIME and similar. For
+          knowledge: GPQA, HLE, MMLU-Pro, and similar. Saturated-era rows (HumanEval,
+          MBPP, MMLU 5-shot, ARC, GSM8K, HellaSwag) are excluded on purpose: they identify
+          an era, not a model. This requirement is what keeps an 8B with a HumanEval row
+          out of a coding recommendation even before its missing capability score
+          excludes it.
+        </li>
+      </ul>
+      <p>
+        Models that pass eligibility but do not fit, or would run below the speed floor
+        (6 tokens/s fully in VRAM, 8 tokens/s otherwise), are dropped from the answer; the
+        count of eligible models that fit but missed the top three is shown as
+        "also considered" on <a href={pickHref}>Pick</a>.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2>Tokens per second: a bandwidth estimate</h2>
+      <p>Decode is memory-bound, so the estimate is how fast the hardware can stream the weights each token touches:</p>
+      <pre><code>est_tok_s = bw_gbps × 10^9 × efficiency ÷ (traffic_gib × 2^30)</code></pre>
+      <ul>
+        <li><code>bw_gbps</code> is the card's (or machine's) published memory bandwidth.</li>
+        <li>
+          <code>traffic_gib</code> is the 4-bit traffic figure scaled to the chosen quant:
+          <code>traffic_q4_gib × bits ÷ 4</code>. For a mixture-of-experts model this is the
+          active weights touched per token, not the whole checkpoint.
+        </li>
+        <li><code>efficiency</code> is a fixed discount per configuration, because no engine streams at peak bandwidth:</li>
+      </ul>
+      <dl class="constants">
+        <div><dt>GPU, dense model</dt><dd>0.55</dd></div>
+        <div><dt>GPU, MoE model</dt><dd>0.42</dd></div>
+        <div><dt>Apple unified memory</dt><dd>0.45</dd></div>
+        <div><dt>Weights offloaded to system RAM</dt><dd>0.30 (at 80 GB/s streaming)</dd></div>
+        <div><dt>CPU only</dt><dd>0.30</dd></div>
+      </dl>
+      <p>
+        The MoE GPU discount exists because routing and gather/scatter cost a sparse model
+        part of the bandwidth a dense one gets to use. Offloaded experts stream from system
+        RAM at a fixed <strong>80 GB/s</strong> (what a mainstream dual-channel DDR5 box
+        actually streams), regardless of the card. CPU-only presets use their own assumed
+        bandwidths with the CPU efficiency.
+      </p>
+      <p>
+        For multi-user answers the estimate is divided by the square root of the
+        concurrency (1, 4, or 16), a deliberately crude sharing model.
+      </p>
+      <p>
+        <strong>What is not modelled:</strong> prefill (time to first token), batching
+        behaviour, kernel quality differences between engines, and prompt length. Long
+        prompts hurt offloaded configurations further than this estimate admits. Treat
+        every tokens/s figure as "within about ±30% of a roofline", never as a measurement.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2>Footprint, and the 0.92 VRAM rule</h2>
+      <pre><code>footprint = weights_q4_gib × (bits ÷ 4) + kv_8k_gib × concurrency + 0.8</code></pre>
+      <p>
+        Weights at the chosen bit-width, plus the KV cache for an 8k context per concurrent
+        user, plus a fixed <strong>0.8 GiB</strong> overhead. A model counts as fitting in
+        VRAM only if:
+      </p>
+      <pre><code>footprint ≤ 0.92 × vram_gb</code></pre>
+      <p>
+        The 8% reserve covers fragmentation and runtime allocation the formula does not
+        itemise. If nothing on the quant ladder fits in VRAM, the model can still run
+        offloaded: its weights must fit in the usable VRAM plus 70% of system RAM, with
+        the spill reported on the answer card.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2>The quant ladder</h2>
+      <p>Quants are tried in this order, and the <strong>highest rung that fits</strong> is chosen:</p>
+      <ol>
+        <li>FP8 / Q8_0 (8-bit)</li>
+        <li>Q6_K (6-bit)</li>
+        <li>Q5_K_M (5-bit)</li>
+        <li>Q4_K_M / AWQ-4bit (4-bit)</li>
+        <li>Q3_K_M (3.5 bpw effective)</li>
+      </ol>
+      <p>
+        The highest fitting rung is chosen because it preserves the most quality subject to
+        fitting at all. The trade-off is speed: fewer bits means less traffic per token
+        and a higher estimated tokens/s, so the ladder deliberately spends speed to buy
+        fidelity. If even 4-bit does not fit, the recommendation says what is given up
+        rather than silently moving down the ladder without comment — and the strongest
+        model excluded purely by capacity is named on the answer card.
+      </p>
+    </section>
+
+    <section class="section">
+      <h2>A worked example</h2>
+      <p>
+        Rio-2.5-Open, recommended for coding on an RTX 4090 (24 GB, 1008 GB/s), one user,
+        in the current <code>pick.json</code>:
+      </p>
+      <ul>
+        <li>capability 83.3, coding axis 100.0 → score 83.3 + 0.35 × 16.7 = <strong>89.1</strong></li>
+        <li>footprint at 5-bit: 15.3 × 5/4 + 0.75 × 1 + 0.8 = <strong>20.68 GiB</strong>, under the 0.92 × 24 = 22.08 GiB limit, so it fits in VRAM at Q5_K_M</li>
+        <li>traffic at 5-bit: 1.6 × 5/4 = 2.0 GiB per token (it is an MoE, so the 0.42 efficiency applies)</li>
+        <li>est. speed: 1008 × 10^9 × 0.42 ÷ (2.0 × 2^30) = <strong>197 tokens/s (estimate)</strong></li>
+      </ul>
+      <p>Every input above is a field in <code>worth_running.json</code> or <code>pick.json</code>; nothing is measured.</p>
+    </section>
+
+    <section class="section">
+      <h2>What this page cannot tell you</h2>
+      <ul>
+        <li>Whether the estimate matches your engine, kernel build, and driver. Real llama.cpp and vLLM numbers differ from a roofline in both directions.</li>
+        <li>Time to first token, or how speed holds up as prompts and contexts grow past 8k.</li>
+        <li>Whether a lab's published benchmark reproduces independently. Capability figures are vendor-published benchmarks, discounted and shrunk, not re-run here.</li>
+        <li>How much quality a specific quant build loses on your workload. Retention is recorded per model where a measured build exists, not assumed.</li>
+        <li>Anything about models outside the catalog, embedding or speech models, or hardware outside the preset grid.</li>
+      </ul>
+      <p class="hint">
+        Back to the recommendations: <a href={pickHref}>Pick</a>. Source doc:
+        <code>docs/39-how-the-numbers-work.md</code>. Data contract:
+        <code>docs/37-decision-surface-spec.md</code>.
+      </p>
+      <nav class="statusbar" aria-label="Next">
+        <a class="tag" href={pickHref}>← back to Pick</a>
+      </nav>
+    </section>
+  </main>
+</Base>
+
+<style>
+  .section p { margin: 0 0 var(--space-4); max-width: 78ch; }
+  .section ul, .section ol { margin: 0 0 var(--space-4); padding-left: var(--space-5); max-width: 78ch; }
+  .section li { margin-bottom: var(--space-1); }
+  .section pre {
+    background: var(--bg);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-md);
+    padding: var(--space-3);
+    overflow-x: auto;
+    margin: 0 0 var(--space-4);
+    max-width: 78ch;
+  }
+  .section pre code { font-size: var(--text-sm); }
+  .constants { margin: 0 0 var(--space-4); max-width: 78ch; }
+  .constants > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--fg-dim);
+  }
+  .constants dt { font-weight: 600; color: var(--fg-dim); min-width: 16rem; }
+  .constants dd { margin: 0; font-family: var(--mono, monospace); }
+</style>

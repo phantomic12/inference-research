@@ -63,6 +63,15 @@ runTool('tools/agentic_ranking.py', { expect: ['docs/31-agentic-ranking.md'] });
 runTool('tools/quant_retention.py', { expect: ['docs/34-quant-retention.md'] });
 runTool('tools/mine_derivatives.py', { expect: ['docs/32-finetunes-and-quants.md'] });
 
+// The decision surface: pick.json is the join of worth_running (capability,
+// weights, KV) with roofline (VRAM, bandwidth); buy.json and engines.json then
+// read pick.json. ORDER is load-bearing — pick_index first, the two consumers
+// after it. All three write into gitignored public/joined/, so a clean checkout
+// has none of them until this runs.
+runTool('tools/pick_index.py', { expect: ['site/public/joined/pick.json'] });
+runTool('tools/buy_plan.py', { expect: ['site/public/joined/buy.json'] });
+runTool('tools/engine_index.py', { expect: ['site/public/joined/engines.json'] });
+
 if (!existsSync(script)) {
   console.error(`[site] ${script} not found — run this from the repo checkout`);
   process.exit(1);

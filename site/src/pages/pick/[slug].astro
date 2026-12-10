@@ -1,0 +1,364 @@
+---
+/**
+ * Static, shareable answer pages: one per hardware × task (solo user).
+ *
+ * Slugs come from slugIndex() (vendor + VRAM + task, e.g.
+ * "nvidia-24gb-coding"). That scheme collides when several hardware entries
+ * share a vendor and VRAM size — RTX 4090 and RTX 3090 are both
+ * "nvidia-24gb-*", every CPU-only entry is "0gb-*", and so on — and
+ * slugIndex() keeps only the first hardware entry per slug (48 pages for
+ * 21 hardware × 4 tasks). To keep one page per hardware × task, the first
+ * entry for each slugIndex() slug keeps the canonical slug and every
+ * shadowed combination gets its hardware id instead, e.g.
+ * "nvidia-rtx-3090-coding". All 84 solo answers are shown, each answering
+ * its own question in the title, the h1 and the first sentence.
+ */
+import type { GetStaticPaths } from 'astro';
+import Base from '../../layouts/Base.astro';
+import AnswerCard from '../../components/AnswerCard.astro';
+import {
+  loadPick,
+  slugIndex,
+  answersFor,
+  hardwareById,
+  taskById,
+  slugMapFor,
+  type Pick,
+} from '../../lib/pick';
+
+interface Props {
+  slug: string;
+  h: string;
+  t: string;
+}
+
+const pick: Pick = loadPick();
+const base = import.meta.env.BASE_URL;
+
+
+const slugMap = slugMapFor(pick);
+
+export const getStaticPaths = (async () => {
+  // Astro hoists getStaticPaths into its own chunk, where the frontmatter consts
+  // above are not in scope. Re-load the payload here instead of referencing them.
+  const data: Pick = loadPick();
+  const slugMap = slugMapFor(data);
+  const paths: { params: { slug: string }; props: Props }[] = [];
+  for (const hw of data.hardware) {
+    for (const task of data.tasks) {
+      const slug = slugMap.get(`${hw.id}\0${task.id}`);
+      if (!slug) continue;
+      paths.push({ params: { slug }, props: { slug, h: hw.id, t: task.id } });
+    }
+  }
+  return paths;
+}) satisfies GetStaticPaths;
+
+const { slug, h, t } = Astro.props as Props;
+const hw = hardwareById(pick, h);
+const task = taskById(pick, t);
+const answer = answersFor(pick, h, t, 'solo');
+const results = (answer?.results ?? []).slice(0, 3);
+const winner = results[0];
+
+const hwLabel = hw?.label ?? h;
+const hwShort = hwLabel.split('—')[0]?.trim() || hwLabel;
+const taskLabel = task?.label ?? t;
+const onPhrase =
+  hw && hw.vram_gb > 0 ? `a ${hw.vram_gb} GB ${hwShort}` : hwLabel;
+const heading = `${taskLabel} on ${onPhrase}`;
+
+const title = heading;
+const description = winner
+  ? `${taskLabel} on ${hwLabel} (solo use): run ${winner.name} at ${winner.quant_label} with ${winner.engine}, at an estimated ${winner.est_tok_s} tokens/s. ${task?.blurb ?? ''} Top 3 runnable picks with footprints, trade-offs and the method behind them.`
+  : `${taskLabel} on ${hwLabel} (solo use): no model in the recommendation set fits this hardware for this task. ${task?.blurb ?? ''} See what does fit.`;
+
+const pickHref = `${base}pick/?h=${encodeURIComponent(h)}&t=${encodeURIComponent(t)}&u=solo`;
+const winnerRecordHref = winner ? `${base}${winner.record}/` : null;
+
+const fitLabels: Record<string, string> = {
+  gpu: 'fits in VRAM',
+  offload: 'offloads experts to RAM',
+  ram: 'runs from RAM',
+};
+
+/** The method object, quoted verbatim: fixed display order first, then any
+ *  further keys the generator adds. The efficiency object is flattened to
+ *  "gpu 0.55, gpu_moe 0.42, ..." — same values, no rounding. */
+const methodLabels: Record<string, string> = {
+  score: 'Score',
+  eligibility: 'Eligibility',
+  decode_tok_s: 'Decode tokens/s',
+  efficiency: 'Efficiency',
+  footprint_gib: 'Footprint',
+  fit_threshold: 'Fit threshold',
+  quant_choice: 'Quant choice',
+  caveat: 'Caveat',
+};
+const methodOrder = [
+  'score',
+  'eligibility',
+  'decode_tok_s',
+  'efficiency',
+  'footprint_gib',
+  'fit_threshold',
+  'quant_choice',
+  'caveat',
+];
+const methodValue = (v: unknown): string => {
+  if (typeof v === 'string') return v;
+  if (v && typeof v === 'object') {
+    return Object.entries(v as Record<string, unknown>)
+      .map(([k, val]) => `${k} ${String(val)}`)
+      .join(', ');
+  }
+  return String(v ?? '');
+};
+const methodEntries: { key: string; label: string; value: string }[] = [];
+for (const key of methodOrder) {
+  if (key in pick.method) {
+    methodEntries.push({
+      key,
+      label: methodLabels[key] ?? key,
+      value: methodValue(pick.method[key]),
+    });
+  }
+}
+for (const key of Object.keys(pick.method)) {
+  if (!methodOrder.includes(key)) {
+    methodEntries.push({
+      key,
+      label: methodLabels[key] ?? key,
+      value: methodValue(pick.method[key]),
+    });
+  }
+}
+const caveat = typeof pick.method.caveat === 'string' ? pick.method.caveat : null;
+
+/** Same hardware, other tasks — so a shared page links sideways, not just back. */
+const otherTasks = pick.tasks
+  .filter((x) => x.id !== t)
+  .map((x) => ({
+    task: x,
+    slug: slugMap.get(`${h}\0${x.id}`),
+  }))
+  .filter((x) => x.slug);
+---
+
+<Base
+  title={title}
+  description={description}
+  nav="pick"
+  pf={{
+    type: 'pick',
+    title,
+    summary: winner
+      ? `${winner.name} (${winner.quant_label}, ${winner.engine}) at an estimated ${winner.est_tok_s} tok/s on ${hwLabel} for ${taskLabel.toLowerCase()}`
+      : `${taskLabel} on ${hwLabel}: no fit in the recommendation set`,
+  }}
+>
+  <main class="wrap" data-pagefind-body>
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href={base}>index</a> / <a href={`${base}pick/`}>pick</a> /{' '}
+      <span aria-current="page">{slug}</span>
+    </nav>
+
+    <div class="page-head">
+      <h1>{heading}</h1>
+      {
+        winner ? (
+          <p class="sub">
+            On {onPhrase}, for solo {taskLabel.toLowerCase()} use, run{' '}
+            {winnerRecordHref ? (
+              <a href={winnerRecordHref}>{winner.name}</a>
+            ) : (
+              <strong>{winner.name}</strong>
+            )}{' '}
+            at <strong>{winner.quant_label}</strong> with{' '}
+            <strong>{winner.engine}</strong> — an estimated{' '}
+            <strong>{winner.est_tok_s} tokens/s</strong>.
+          </p>
+        ) : (
+          <p class="sub">
+            On {onPhrase}, no model in the recommendation set fits solo{' '}
+            {taskLabel.toLowerCase()} use — nothing to run at any quant on the
+            0.92 × VRAM rule below.
+          </p>
+        )
+      }
+    </div>
+
+    {
+      winner && (
+        <div class="stat-grid" aria-label="Winning pick in numbers">
+          <div class="stat">
+            <span class="n">~{winner.est_tok_s} tok/s</span>
+            <span class="l">estimated decode speed, solo</span>
+          </div>
+          <div class="stat">
+            <span class="n">{winner.footprint_gib} GiB</span>
+            <span class="l">
+              footprint — {fitLabels[winner.fit] ?? winner.fit}
+            </span>
+          </div>
+          {typeof winner.axis_score === 'number' && (
+            <div class="stat">
+              <span class="n">{winner.axis_score}</span>
+              <span class="l">{taskLabel} axis score</span>
+            </div>
+          )}
+          <div class="stat">
+            <span class="n">{winner.capability}</span>
+            <span class="l">capability score</span>
+          </div>
+        </div>
+      )
+    }
+
+    <section class="section" aria-label="Top 3 picks">
+      <h2>Top 3 for {taskLabel.toLowerCase()} on {hwShort} (solo)</h2>
+      {
+        answer?.no_fit || results.length === 0 ? (
+          <p class="hint">
+            Nothing in <code>pick.json</code> fits {hwLabel} at the highest
+            quant that meets the fit threshold for solo {taskLabel.toLowerCase()}{' '}
+            use. <a href={pickHref}>Open the pick tool</a> to try another
+            hardware class or task, or raise the memory available to the model.
+          </p>
+        ) : (
+          <>
+            <div class="doclist">
+              {results.map((r, i) => (
+                <AnswerCard r={r} hwLabel={hwLabel} rank={i + 1} />
+              ))}
+            </div>
+            {typeof answer?.also_considered === 'number' &&
+              answer.also_considered > 0 && (
+                <p class="hint pick-also">
+                  Another {answer.also_considered}{' '}
+                  {answer.also_considered === 1 ? 'model fits' : 'models fit'}{' '}
+                  but ranked below the top 3 on the score below — see the{' '}
+                  <a href={pickHref}>full pick</a> for this hardware and task.
+                </p>
+              )}
+          </>
+        )
+      }
+    </section>
+
+    <section class="section" aria-label="How this was decided">
+      <h2>How this was decided</h2>
+      <p class="hint">
+        Every figure on this page traces to <code>pick.json</code> (generated{' '}
+        {pick.generated}): the ranking, quant, engine and token-rate estimate
+        come from its <code>answers</code> entries for solo use, and the rules
+        below are its <code>method</code> object, quoted verbatim.
+      </p>
+      <dl class="pick-method">
+        {
+          methodEntries.map((m) => (
+            <>
+              <dt>{m.label}</dt>
+              <dd>
+                <code>{m.value}</code>
+              </dd>
+            </>
+          ))
+        }
+      </dl>
+      <div class="statusbar">
+        <span class="hint">
+          Hardware in this answer: {hwLabel} — {hw?.bw_gbps ?? '—'} GB/s
+          bandwidth, {hw?.ram_gb ?? '—'} GB RAM
+          {hw?.backends?.length ? `, backends ${hw.backends.join(', ')}` : ''}
+          {hw?.note ? ` (${hw.note})` : ''}. Task: {task?.blurb ?? taskLabel}.
+        </span>
+      </div>
+      {caveat && (
+        <div class="statusbar">
+          <span class="hint">Limits: {caveat}</span>
+        </div>
+      )}
+    </section>
+
+    <section class="section" aria-label="Next steps">
+      <h2>Next steps</h2>
+      <div class="doclist">
+        <a class="doccard" href={pickHref}>
+          <span class="t">Open this pick</span>
+          <span class="m">
+            {hwShort} · {taskLabel} · solo — change hardware, task or users
+          </span>
+        </a>
+        {
+          winnerRecordHref && winner && (
+            <a class="doccard" href={winnerRecordHref}>
+              <span class="t">{winner.name} record</span>
+              <span class="m">
+                {winner.quant_label} · {winner.engine} · ~{winner.est_tok_s}{' '}
+                tok/s estimated
+              </span>
+            </a>
+          )
+        }
+        <a class="doccard" href={`${base}pick/`}>
+          <span class="t">All picks</span>
+          <span class="m">every hardware × task answer</span>
+        </a>
+      </div>
+      {
+        otherTasks.length > 0 && (
+          <nav class="statusbar pick-siblings" aria-label={`Other tasks on ${hwShort}`}>
+            <span class="hint">Same hardware, other jobs:</span>
+            {otherTasks.map((x) => (
+              <a href={`${base}pick/${x.slug}/`}>
+                {x.task.label} on {hwShort}
+              </a>
+            ))}
+          </nav>
+        )
+      }
+    </section>
+  </main>
+
+  <style>
+    .pick-also {
+      margin-top: var(--space-3);
+    }
+    .pick-method {
+      display: grid;
+      grid-template-columns: 11rem minmax(0, 1fr);
+      gap: var(--space-2) var(--space-4);
+      margin: var(--space-4) 0;
+    }
+    .pick-method dt {
+      font-family: var(--mono);
+      font-size: var(--text-sm);
+      color: var(--fg-dim);
+      padding-top: var(--space-1);
+    }
+    .pick-method dd {
+      margin: 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .pick-method code {
+      background: var(--bg-sunken);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: var(--space-1) var(--space-2);
+      font-size: var(--text-sm);
+      line-height: 1.5;
+      display: block;
+    }
+    .pick-siblings {
+      margin-top: var(--space-4);
+      gap: var(--space-2) var(--space-4);
+    }
+    @media (max-width: 48rem) {
+      .pick-method {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</Base>

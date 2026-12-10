@@ -1,0 +1,356 @@
+---
+/**
+ * /pick/: the decision page. The default answer (RTX 4090 / coding / solo)
+ * is server-rendered with AnswerCard, so the page is complete with
+ * JavaScript disabled. The client script below only re-renders the same
+ * results block when the form changes; it rebuilds the exact markup
+ * AnswerCard produces (same classes, same data-answer-card / data-model
+ * attributes) from joined/pick.json, fetched lazily on first interaction.
+ */
+import Base from '../layouts/Base.astro';
+import PickForm from '../components/PickForm.astro';
+import AnswerCard from '../components/AnswerCard.astro';
+import { answersFor, hardwareById, loadPick, taskById } from '../lib/pick';
+
+const pick = loadPick();
+const base = import.meta.env.BASE_URL;
+
+// Default selection: nvidia-rtx-4090 / coding / solo. Fall back to the
+// first answer in the data if those ids ever disappear, so the
+// server-rendered form and cards always agree with each other.
+const DEFAULTS = { h: 'nvidia-rtx-4090', t: 'coding', u: 'solo' };
+let answer = answersFor(pick, DEFAULTS.h, DEFAULTS.t, DEFAULTS.u);
+if (!answer && pick.answers.length > 0) answer = pick.answers[0];
+const selected = {
+  h: answer?.h ?? DEFAULTS.h,
+  t: answer?.t ?? DEFAULTS.t,
+  u: answer?.u ?? DEFAULTS.u,
+};
+const hw = hardwareById(pick, selected.h);
+const task = taskById(pick, selected.t);
+const hwLabel = hw?.label ?? selected.h;
+const taskLabel = task?.label ?? selected.t;
+const results = answer && !answer.no_fit ? answer.results : [];
+const alsoCount = answer?.also_considered ?? 0;
+const heading = answer?.no_fit
+  ? `No fit for ${taskLabel} on ${hwLabel}`
+  : `Top picks for ${taskLabel} on ${hwLabel}`;
+const pageTitle = answer?.no_fit
+  ? `No fit for ${taskLabel} on ${hwLabel}`
+  : results[0]
+    ? `${results[0].name} for ${taskLabel} on ${hwLabel}`
+    : 'Pick a model';
+---
+
+<Base
+  title={pageTitle}
+  description={`Top model picks for ${taskLabel} on ${hwLabel}, with the quant, engine and trade-off for each — tokens/s figures are bandwidth estimates.`}
+  nav="pick"
+>
+  <main class="wrap" data-pagefind-body>
+    <meta data-pagefind-meta="type" content="page" />
+
+    <section class="section" aria-label="Pick a model">
+      <h1>What should you run?</h1>
+      <p>
+        Answer three questions. The top picks appear here — no submit button,
+        and the default answer is already rendered below.
+      </p>
+
+      <PickForm hardware={pick.hardware} tasks={pick.tasks} users={pick.users} selected={selected} />
+    </section>
+
+    <section class="section" aria-label="Recommendations">
+      <p class="hint pick-caveat">
+        Tokens/s figures are bandwidth estimates, not measurements — see
+        <a href={`${base}method/`}>how we estimate them</a>.
+      </p>
+
+      <div
+        id="pick-results"
+        data-pick-results
+        data-base={base}
+        aria-live="polite"
+      >
+        <h2 data-pick-heading>{heading}</h2>
+        {answer?.no_fit || results.length === 0 ? (
+          <p class="hint" data-no-fit>
+            No model in the catalog fits on {hwLabel} for {taskLabel}. Try
+            another task, or hardware with more memory — every pick here has
+            to fit the whole model at the stated quant.
+          </p>
+        ) : (
+          <>
+            <div class="doclist" data-pick-cards>
+              {results.map((r, i) => <AnswerCard r={r} hwLabel={hwLabel} rank={i + 1} />)}
+            </div>
+            {alsoCount > 0 && (
+              <p class="hint" data-also-considered>
+                {alsoCount} other model{alsoCount === 1 ? '' : 's'} also fit.
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  </main>
+
+  <style>
+    .pick-caveat {
+      margin-bottom: var(--space-4);
+    }
+
+    /* Reserve space for the cards so swapping answers re-renders inside
+       this block only; the form above never moves. */
+    #pick-results {
+      min-height: 10rem;
+    }
+
+    #pick-results h2 {
+      margin-top: 0;
+    }
+  </style>
+
+  <script>
+    /**
+     * Client re-render for /pick/. Fetches joined/pick.json lazily on the
+     * first form change (the server-rendered default stays untouched until
+     * then), then rebuilds the results block with DOM nodes mirroring
+     * AnswerCard.astro exactly: article.doccard.answer-card, data-answer-card,
+     * data-model, span.t, span.m lines, and the record link.
+     */
+    interface PickResult {
+      model_id: string;
+      name: string;
+      quant_label: string;
+      est_tok_s: number;
+      est_tok_s_multi: number | null;
+      quant_bits: number;
+      footprint_gib: number;
+      resident_gib: number | null;
+      spill_gib: number | null;
+      fit: 'gpu' | 'offload' | 'ram';
+      capability: number;
+      bench_count: number;
+      engine: string;
+      why: string;
+      give_up: string;
+      record: string;
+    }
+
+    interface PickAnswer {
+      h: string;
+      t: string;
+      u: string;
+      results: PickResult[];
+      also_considered: number;
+      no_fit: boolean;
+    }
+
+    interface PickData {
+      tasks: { id: string; label: string }[];
+      hardware: { id: string; label: string }[];
+      answers: PickAnswer[];
+    }
+
+    const form = document.querySelector<HTMLFormElement>('[data-pick-form]');
+    const resultsEl = document.querySelector<HTMLElement>('[data-pick-results]');
+
+    if (form && resultsEl) {
+      const base = resultsEl.dataset.base ?? import.meta.env.BASE_URL;
+      let dataPromise: Promise<PickData> | null = null;
+
+      const loadData = (): Promise<PickData> => {
+        if (!dataPromise) {
+          dataPromise = fetch(`${base}joined/pick.json`).then((res) => {
+            if (!res.ok) throw new Error(`pick.json: HTTP ${res.status}`);
+            return res.json() as Promise<PickData>;
+          });
+          // A failed fetch must not poison later changes: allow a retry.
+          dataPromise.catch(() => {
+            dataPromise = null;
+          });
+        }
+        return dataPromise;
+      };
+
+      /** Build one card with the same structure/classes AnswerCard renders. */
+      const buildCard = (r: PickResult, hwLabel: string, rank: number): HTMLElement => {
+        const inVram = r.fit === 'gpu';
+        const memLine = inVram
+          ? `${r.resident_gib ?? r.footprint_gib} GiB in VRAM`
+          : `${r.resident_gib ?? 0} GiB VRAM + ${r.spill_gib ?? 0} GiB system RAM`;
+        const fitLabel = inVram ? 'fits in VRAM' : r.fit === 'ram' ? 'runs from RAM' : 'experts in RAM';
+
+        const card = document.createElement('article');
+        card.className = `doccard answer-card answer-card-${r.fit}`;
+        card.setAttribute('data-answer-card', '');
+        card.setAttribute('data-model', r.model_id);
+        card.setAttribute('data-fit', r.fit);
+
+        const head = document.createElement('header');
+        head.className = 'ac-head';
+        const rankEl = document.createElement('span');
+        rankEl.className = 'ac-rank';
+        rankEl.setAttribute('aria-hidden', 'true');
+        rankEl.textContent = String(rank);
+        const title = document.createElement('span');
+        title.className = 't';
+        title.textContent = r.name;
+        const cap = document.createElement('span');
+        cap.className = 'ac-cap';
+        cap.title = 'capability score, comparable across models';
+        cap.textContent = `cap ${r.capability}`;
+        head.append(rankEl, title, cap);
+
+        const dl = document.createElement('dl');
+        dl.className = 'ac-run';
+        const row = (label: string, ...values: (string | HTMLElement)[]): void => {
+          const div = document.createElement('div');
+          const dt = document.createElement('dt');
+          dt.textContent = label;
+          const dd = document.createElement('dd');
+          for (const v of values) dd.append(typeof v === 'string' ? document.createTextNode(v) : v);
+          div.append(dt, dd);
+          dl.appendChild(div);
+        };
+        const strong = document.createElement('strong');
+        strong.textContent = `~${r.est_tok_s}`;
+        const est = document.createElement('span');
+        est.className = 'ac-est';
+        est.textContent = ' est.';
+        const speedParts: (string | HTMLElement)[] = [strong, ' tok/s', est];
+        if (r.est_tok_s_multi) {
+          const multi = document.createElement('span');
+          multi.className = 'ac-multi';
+          multi.textContent = `~${r.est_tok_s_multi} tok/s per user when shared`;
+          speedParts.push(multi);
+        }
+        const badge = document.createElement('span');
+        badge.className = `ac-fit ac-fit-${r.fit}`;
+        badge.textContent = fitLabel;
+        const hwSpan = document.createElement('span');
+        hwSpan.className = 'ac-est';
+        hwSpan.textContent = ` · ${hwLabel}`;
+
+        const quantLink = document.createElement('a');
+        quantLink.href = `${base}quants/`;
+        quantLink.title = 'how the quant ladder works';
+        quantLink.textContent = r.quant_label;
+        row('Quant', quantLink, ` (${r.quant_bits}-bit)`);
+        row('Engine', r.engine);
+        row('Speed', ...speedParts);
+        row('Memory', memLine, ' ', badge, hwSpan);
+
+        const why = document.createElement('p');
+        why.className = 'ac-why';
+        why.textContent = r.why;
+
+        const giveUp = document.createElement('p');
+        giveUp.className = 'ac-give';
+        const giveLabel = document.createElement('span');
+        giveLabel.className = 'ac-give-label';
+        giveLabel.textContent = 'Gives up';
+        giveUp.append(giveLabel, ` ${r.give_up}`);
+
+        const links = document.createElement('p');
+        links.className = 'ac-links';
+        const link = document.createElement('a');
+        link.href = `${base}${r.record}/`;
+        link.textContent = 'model record →';
+        const ev = document.createElement('span');
+        ev.className = 'ac-ev';
+        ev.textContent = `${r.bench_count} benchmarks`;
+        links.append(link, ev);
+
+        card.append(head, dl, why, giveUp, links);
+        return card;
+      };
+
+      const render = (data: PickData, h: string, t: string, u: string): void => {
+        const hwLabel = data.hardware.find((x) => x.id === h)?.label ?? h;
+        const taskLabel = data.tasks.find((x) => x.id === t)?.label ?? t;
+        const answer = data.answers.find((a) => a.h === h && a.t === t && a.u === u);
+
+        resultsEl.replaceChildren();
+
+        const heading = document.createElement('h2');
+        heading.setAttribute('data-pick-heading', '');
+        resultsEl.appendChild(heading);
+
+        if (!answer || answer.no_fit || answer.results.length === 0) {
+          heading.textContent = `No fit for ${taskLabel} on ${hwLabel}`;
+          const msg = document.createElement('p');
+          msg.className = 'hint';
+          msg.setAttribute('data-no-fit', '');
+          msg.textContent =
+            `No model in the catalog fits on ${hwLabel} for ${taskLabel}. ` +
+            'Try another task, or hardware with more memory — every pick ' +
+            'here has to fit the whole model at the stated quant.';
+          resultsEl.appendChild(msg);
+          document.title = `No fit for ${taskLabel} on ${hwLabel} · inference-research`;
+        } else {
+          heading.textContent = `Top picks for ${taskLabel} on ${hwLabel}`;
+
+          const list = document.createElement('div');
+          list.className = 'doclist';
+          list.setAttribute('data-pick-cards', '');
+          answer.results.forEach((r, i) => list.appendChild(buildCard(r, hwLabel, i + 1)));
+          resultsEl.appendChild(list);
+
+          if (answer.also_considered > 0) {
+            const also = document.createElement('p');
+            also.className = 'hint';
+            also.setAttribute('data-also-considered', '');
+            also.textContent =
+              `${answer.also_considered} other model` +
+              `${answer.also_considered === 1 ? '' : 's'} also fit.`;
+            resultsEl.appendChild(also);
+          }
+
+          document.title =
+            `${answer.results[0].name} for ${taskLabel} on ${hwLabel}` +
+            ' · inference-research';
+        }
+
+        // Keep the URL in step with the selection so a shared link names
+        // the same task and hardware (the title carries the answer).
+        const params = new URLSearchParams({ h, t, u });
+        window.history.replaceState(null, '', `${window.location.pathname}?${params}`);
+      };
+
+      const onChange = async (): Promise<void> => {
+        const taskInput = form.querySelector<HTMLInputElement>(
+          '[data-pick-task]:checked',
+        );
+        const hardwareSelect = form.querySelector<HTMLSelectElement>(
+          '[data-pick-hardware]',
+        );
+        const usersSelect = form.querySelector<HTMLSelectElement>('[data-pick-users]');
+        const t = taskInput?.value ?? '';
+        const h = hardwareSelect?.value ?? '';
+        const u = usersSelect?.value ?? '';
+        if (!h || !t || !u) return;
+
+        try {
+          const data = await loadData();
+          render(data, h, t, u);
+        } catch {
+          const msg = document.createElement('p');
+          msg.className = 'hint';
+          msg.setAttribute('data-pick-error', '');
+          msg.textContent =
+            'Could not load the recommendation data. Reload the page to ' +
+            'see the default answer again.';
+          resultsEl.replaceChildren(msg);
+        }
+      };
+
+      // The form has no submit flow; guard against Enter submitting it.
+      form.addEventListener('submit', (ev) => ev.preventDefault());
+      form.addEventListener('change', () => {
+        void onChange();
+      });
+    }
+  </script>
+</Base>

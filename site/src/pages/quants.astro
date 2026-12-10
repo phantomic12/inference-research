@@ -1,0 +1,199 @@
+---
+import Base from '../layouts/Base.astro';
+import { loadPick } from '../lib/pick';
+
+const pick = loadPick();
+const ladder = String(pick.method.quant_choice ?? '');
+const base = import.meta.env.BASE_URL;
+---
+
+<Base
+  title="Which quant should I use?"
+  description="Use the highest bit-width that fits, never trust a 2-bit ladder. The formats, what retention figures actually measure, and the practical floor per model size."
+  nav="quantization"
+>
+  <main class="wrap" data-pagefind-body>
+    <div class="page-head">
+      <h1>Which quant should I use?</h1>
+      <p class="sub">
+        <strong>Use the highest bit-width that fits.</strong> If a higher rung fits in your
+        memory, take it: dropping a rung buys headroom you usually do not need and costs
+        quality you cannot get back. And <strong>never trust a 2-bit ladder</strong> — no
+        level-specific measurement in our data proves a 2-bit rung safe, and the one clean
+        2.95 bpw result is catastrophic (below).
+      </p>
+      <p class="sub">
+        You need not apply this by hand. <a href={`${base}pick/`}>Pick</a> already chooses
+        the highest fitting rung for your hardware and task — currently: {ladder}. If Pick
+        put you at Q3_K_M, nothing higher fit; consider a smaller model, not a lower rung.
+      </p>
+    </div>
+
+    <section class="section" aria-label="The formats">
+      <h2>The formats</h2>
+      <div class="table-scroll">
+        <table class="qtable">
+          <thead>
+            <tr>
+              <th>Format</th>
+              <th>What it is</th>
+              <th>Engines that take it</th>
+              <th>Where it is lossy</th>
+              <th>When it is right</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>GGUF</strong> (Q3_K_M … Q8_0)</td>
+              <td>Weight-only blocks, dequantized at runtime. No silicon path anywhere — speed comes from moving fewer bytes.</td>
+              <td>llama.cpp and its derivatives (Ollama etc.) on CUDA, ROCm/HIP, Metal, Vulkan, CPU.</td>
+              <td>Loss grows as bpw falls: Q4_K_M −2.0% on a 1.1B model (n=1, thin), −3.6% on Qwen3.8-27B (n=12). Llama-3.1-8B Q4_K_M: perplexity 7.56 vs 7.32, GSM8K −8.2 points.</td>
+              <td>The default for one user on any hardware.</td>
+            </tr>
+            <tr>
+              <td><strong>AWQ / GPTQ 4-bit</strong> (W4A16)</td>
+              <td>INT4 weights, per-group scales; activations stay 16-bit, dequantized in a fused GEMM (Marlin on Ampere/Ada, Machete on Hopper). AWQ and GPTQ share kernels.</td>
+              <td>vLLM, SGLang, TensorRT-LLM — CUDA. No AWQ/GPTQ on AMD GPUs in vLLM.</td>
+              <td>Llama-3.1-8B GPTQ −3.5% (n=4); experts-only GPTQ on Qwen3-Coder-Next −0.8% (n=1). Group size changes quality and kernel eligibility.</td>
+              <td>NVIDIA serving, especially multi-user.</td>
+            </tr>
+            <tr>
+              <td><strong>FP8</strong> (E4M3, W8A8)</td>
+              <td>Genuinely 8-bit weights <em>and</em> activations in the tensor core. Native from Hopper (NVIDIA) and CDNA3 (AMD); emulated by upcast on Ampere.</td>
+              <td>vLLM, SGLang, TensorRT-LLM.</td>
+              <td>Near-lossless where measured: −0.4% (AliceAI-80B, n=12), −0.2% (Phi-4-reasoning-plus, n=4), +0.4% (Gemma 4 12B, n=9).</td>
+              <td>The first rung to try everywhere it fits.</td>
+            </tr>
+            <tr>
+              <td><strong>NVFP4</strong></td>
+              <td>The one genuine W4A4 format: E2M1 weights and activations, scale every 16 values plus a per-tensor FP32 level. Blackwell only.</td>
+              <td>vLLM, TensorRT-LLM on Blackwell.</td>
+              <td>Vendor-reported ≤1% vs FP8 (not vs FP16). Our rows: DeepSeek-R1 −0.9% (n=5, lossless), Mixtral 8×22B −11.1% (n=6, major). The format is no guarantee.</td>
+              <td>Blackwell serving when FP8 does not fit — check the specific model.</td>
+            </tr>
+            <tr>
+              <td><strong>MXFP4</strong></td>
+              <td>OCP microscaling twin of NVFP4: E2M1 elements, power-of-two scale every 32 values. Blackwell; NVIDIA rates it higher-risk than NVFP4.</td>
+              <td>vLLM-class Blackwell engines.</td>
+              <td>Kolibri-1 −1.9% vs its FP8 base (n=4); Mixtral 8×7B mixed MXFP4/FP8 −1.6% (n=12). No controlled FP16-baseline delta recorded.</td>
+              <td>Only when the checkpoint ships MXFP4 and NVFP4 is unavailable for it.</td>
+            </tr>
+            <tr>
+              <td><strong>EXL3</strong></td>
+              <td>Mixed precision per layer, any average 2–8 bpw, tuned per model rather than per rung name.</td>
+              <td>ExLlamaV3 (CUDA, plus CPU).</td>
+              <td>no recorded evidence for a rung-controlled delta. Our single row (Qwen3.5-397B, −1.6%, n=5) pools a whole ladder, so it prices no level.</td>
+              <td>Single-user consumer NVIDIA, if you can test the result yourself.</td>
+            </tr>
+            <tr>
+              <td><strong>MLX</strong></td>
+              <td>Apple-Silicon affine quantization (group 64), Metal-native, bound to unified memory.</td>
+              <td>MLX-LM. No CUDA, ROCm, Linux-CPU or Windows path.</td>
+              <td>GPT-OSS 20B −0.2% (n=2, lossless); SmolLM2-1.7B GPTQ-MLX −5.3% (n=1, major); Qwen2.5-72B at 2.95 bpw −47.4% (n=2, catastrophic).</td>
+              <td>On a Mac, where MLX is native and capacity is the constraint.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">
+        “4-bit” names two regimes: weight-only W4A16 (AWQ, GPTQ, GGUF) and W4A4 with 4-bit
+        activations (NVFP4, MXFP4). They share no hardware path or accuracy profile.
+      </p>
+    </section>
+
+    <section class="section" aria-label="How to read a retention figure">
+      <h2>How to read a retention figure</h2>
+      <p>
+        Every retention value here is a <strong>median delta against a named base</strong>,
+        recomputed from the repo’s own base-vs-quant table with metric direction applied (a
+        perplexity rise counts as damage). −3.6% means 96.4% of that base — BF16, F16 or the
+        original checkpoint named in the row — on those benchmarks. Never against another
+        quant, never against a bigger model.
+      </p>
+      <p>
+        <strong>A ladder median is not a level.</strong> Some cards pool one delta across a
+        whole ladder (Q8_0 down to IQ2_S). That prices no rung; assigning it to whichever
+        file size is in the row would invent a measurement. Eighteen of our models carry
+        this warning; read such a median (“major”, −6.5% and −6.8% are our two largest) as
+        “low rungs hurt”, not as the price of the rung you hold.
+      </p>
+      <p>
+        <strong>A refusal or abliteration row is not a quality row.</strong> Refusal, jailbreak
+        and safety batteries measure the intervention, not the quant — pooling one once gave
+        9,900% “retention”. Abliterated/heretic/uncensored repos are a different product, not a
+        quant level: 16 of our 84 retention rows are intervention builds, and no figure above
+        uses one — nor fine-tunes, adapters or pruned checkpoints, whose “+92%” is a different
+        model beating its base (<code>exceeds_base</code>), not a quant gaining quality.
+      </p>
+      <p>
+        Coverage is thin: only 84 of 463 models carry any retention row. Retention is
+        directional, not precise — compare within one model’s ladder, not across models,
+        unless benchmark names match.
+      </p>
+    </section>
+
+    <section class="section" aria-label="The practical floor">
+      <h2>The practical floor, per model size</h2>
+      <div class="stat-grid">
+        <div class="stat">
+          <span class="n">FP8 / Q8_0</span>
+          <span class="l">First choice at every size. Every clean FP8 row is “lossless” (median −0.1%).</span>
+        </div>
+        <div class="stat">
+          <span class="n">Q5_K_M · Q6_K</span>
+          <span class="l">Comfortable floor below ~9B, where stepping to 4-bit already costs −2 to −3.5%.</span>
+        </div>
+        <div class="stat">
+          <span class="n">Q4_K_M / AWQ-4bit</span>
+          <span class="l">Routine from ~9B up: −1.8% on Gemma 2 9B (n=10), −3.5% on Llama-3.1-8B GPTQ (n=4).</span>
+        </div>
+        <div class="stat">
+          <span class="n">Q3_K_M (3.5 bpw)</span>
+          <span class="l">Last resort, to fit at all: −4.2% at 36B on a pooled 3–3.5 bpw ladder (n=12). Below that size prefer a smaller model higher up.</span>
+        </div>
+        <div class="stat">
+          <span class="n">2-bit rungs</span>
+          <span class="l">No recorded evidence any is safe; the only level-specific 2–3 bpw row is −47%. Do not deploy on a 2-bit ladder.</span>
+        </div>
+      </div>
+      <p>
+        <a href={`${base}pick/`}>Open Pick</a> — it applies the first rule for you: highest rung
+        that fits, trade-off stated on the answer.
+      </p>
+      <p class="hint">
+        Limits: retention is a median of card-published, vendor-reported deltas against a named
+        base, on benchmarks that differ between rows — direction and rough size, not a promise
+        for your task or build. Pick method generated {pick.generated}; evidence from
+        <code>worth_running.json</code> (<code>quant_retention</code>).
+      </p>
+    </section>
+  </main>
+</Base>
+
+<style>
+  .qtable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm, 0.875rem);
+  }
+  .qtable th,
+  .qtable td {
+    text-align: left;
+    vertical-align: top;
+    padding: var(--space-2) var(--space-3) var(--space-2) 0;
+    border-bottom: 1px solid var(--fg-dim);
+  }
+  .qtable th {
+    color: var(--fg-dim);
+    font-weight: 600;
+  }
+  .qtable td:first-child {
+    min-width: 8.5rem;
+  }
+  .qtable td {
+    min-width: 9rem;
+  }
+  .table-scroll {
+    overflow-x: auto;
+  }
+</style>
