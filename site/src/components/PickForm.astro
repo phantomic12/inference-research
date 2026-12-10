@@ -1,0 +1,47 @@
+---
+/**
+ * The three-question form on /pick/. Stub: renders the controls the page's client
+ * script listens to. Every control carries a data-* hook; the page reads them by
+ * name, so renaming one breaks the page.
+ */
+import type { Hw, Task } from '../lib/pick';
+
+interface Props {
+  hardware: Hw[];
+  tasks: Task[];
+  users: { id: string; label: string; concurrency: number }[];
+  selected?: { h: string; t: string; u: string };
+}
+
+const { hardware, tasks, users, selected } = Astro.props;
+const sel = selected ?? { h: hardware[0]?.id ?? '', t: tasks[0]?.id ?? '', u: 'solo' };
+---
+<form class="pick-form" data-pick-form aria-label="Find a model for your machine">
+  <fieldset>
+    <legend>What are you doing?</legend>
+    {tasks.map((t) => (
+      <label>
+        <input type="radio" name="task" value={t.id} checked={t.id === sel.t} data-pick-task />
+        <span>{t.label}</span>
+      </label>
+    ))}
+  </fieldset>
+
+  <label>
+    <span>What hardware?</span>
+    <select data-pick-hardware>
+      {hardware.map((h) => (
+        <option value={h.id} selected={h.id === sel.h}>{h.label}</option>
+      ))}
+    </select>
+  </label>
+
+  <label>
+    <span>Who is it for?</span>
+    <select data-pick-users>
+      {users.map((u) => (
+        <option value={u.id} selected={u.id === sel.u}>{u.label}</option>
+      ))}
+    </select>
+  </label>
+</form>
