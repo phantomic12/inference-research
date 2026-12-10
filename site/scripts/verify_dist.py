@@ -202,7 +202,9 @@ for path in ["accelerator/index.html", "r/interconnect/amd-infinity-fabric-link/
              "r/accelerators/nvidia-h100-sxm/index.html", "index.html"]:
     html = read(path)
     check(f"{path} shows a status label",
-          re.search(r'class="status status-\w+">\w+<', html) is not None)
+          # Astro appends data-astro-cid-* to elements when a scoped style
+          # exists, so allow extra attributes between the class and the text.
+          re.search(r'class="status status-\w+"[^>]*>\w+<', html) is not None)
     check(f"{path} shows a confidence reading", re.search(r'class="conf ', html) is not None)
 # Records change status as other agents resolve them, so pick whatever is
 # contested right now rather than hardcoding a slug that may since be verified.

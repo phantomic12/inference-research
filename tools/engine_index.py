@@ -143,7 +143,10 @@ def build_engine(eid: str, joined_info: dict, gen_matrix: dict) -> dict:
                 "best_for", "avoid_for"):
         if not info.get(key) and rec.get(key):
             info[key] = rec[key]
-    rid = info.get("rid") or (f"engines/{rec.get('id', eid)}")
+    # The URL rid must be the record's own qualified id ("engines/llama-cpp"),
+    # not engine_info's label ("engines/llama.cpp") — rids are route params and
+    # a dotted id 404s every link to the record.
+    rid = rec.get("rid") or (f"engines/{rec.get('id', eid)}")
     raw_formats = rec.get("supported_formats") or []
 
     supported, partial, unsupported, unknown = [], [], [], []
