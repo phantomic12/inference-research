@@ -44,6 +44,7 @@
     "hip",
     "metal",
     "vulkan",
+    "sycl",
     "opencl",
     "cpu-avx512",
     "cpu-avx2",
@@ -51,12 +52,7 @@
     "openvino"
   ],
   "supported_formats": [
-    "gguf",
-    "nvfp4",
-    "mxfp4",
-    "exl2",
-    "exl3",
-    "safetensors"
+    "gguf"
   ],
   "notable_features": [
     "Plain C/C++ with no dependencies, built on the standalone ggml tensor library",
@@ -96,5 +92,5 @@
     "Maximum prompt-processing throughput on very old or low-end NVIDIA parts without tuning GGML_CUDA_FORCE_MMQ / GGML_CUDA_FORCE_CUBLAS"
   ],
   "docs_url": "https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md",
-  "notes": "Scheduling: llama-server does implement continuous batching with slot-based parallel decoding, and the server exposes prompt-cache reuse for shared prefixes, but there is no paged-KV block manager in the vLLM sense - KV is allocated per slot from a preallocated pool. 'exl2'/'exl3' are recorded from the project's published support for those quant families; the GGUF variants (Q4_K_M, IQ2_XS, IQ4_XS, UD-Q2_K_XL, TQ1_0/TQ2_0 ternary) are the primary path. safetensors support exists via converters rather than as a native load path. ||| MAINTENANCE (dated fact, GitHub API, 2026-10-04): last commit 2026-10-04 (0 months), latest release v0.5.0 published 2026-09-23, 2077 contributors (distinct committers INCLUDING ANONYMOUS - this project's count is inflated by anonymous contributors and should not be read as a team size), open_issues_count 2537 (issues PLUS pull requests), NOT archived, 130298 stars - the highest star count of any engine in this repo. Caveat worth carrying: issue #26100's reporter notes llama.cpp's releases are named by BUILD (b8400, b8407), not semver, so 'v0.5.0' from the API is a version-5.0 series release rather than a build number, and build-level pinning means reproducing a specific report requires its b-number. tracing_support=none, verified_negatively=true (set 2026-10-04). What was searched: an in-repo code search for opentelemetry in ggml-org/llama.cpp returns 0 hits; the only observability surface is the hand-built /metrics endpoint assembled by string concatenation in server_task_result_metrics::to_metrics(), which contains no span or exporter code (obs-llamacpp-metrics-source, obs-llamacpp-server-readme-metrics). The absence is repo-level, so it covers this record as well as obs-llama-cpp-observability."
+  "notes": "Scheduling: llama-server does implement continuous batching with slot-based parallel decoding, and the server exposes prompt-cache reuse for shared prefixes, but there is no paged-KV block manager in the vLLM sense - KV is allocated per slot from a preallocated pool. The load path is GGUF throughout: Q4_K_M, IQ2_XS, IQ4_XS, UD-Q2_K_XL, TQ1_0/TQ2_0 ternary are GGUF tensor types. (An earlier revision called exl2/exl3 'published support' and safetensors a converter path; the format audit below records why neither belongs in supported_formats.) ||| MAINTENANCE (dated fact, GitHub API, 2026-10-04): last commit 2026-10-04 (0 months), latest release v0.5.0 published 2026-09-23, 2077 contributors (distinct committers INCLUDING ANONYMOUS - this project's count is inflated by anonymous contributors and should not be read as a team size), open_issues_count 2537 (issues PLUS pull requests), NOT archived, 130298 stars - the highest star count of any engine in this repo. Caveat worth carrying: issue #26100's reporter notes llama.cpp's releases are named by BUILD (b8400, b8407), not semver, so 'v0.5.0' from the API is a version-5.0 series release rather than a build number, and build-level pinning means reproducing a specific report requires its b-number. tracing_support=none, verified_negatively=true (set 2026-10-04). What was searched: an in-repo code search for opentelemetry in ggml-org/llama.cpp returns 0 hits; the only observability surface is the hand-built /metrics endpoint assembled by string concatenation in server_task_result_metrics::to_metrics(), which contains no span or exporter code (obs-llamacpp-metrics-source, obs-llamacpp-server-readme-metrics). The absence is repo-level, so it covers this record as well as obs-llama-cpp-observability. ||| FORMAT AUDIT (2026-12-10, docs/42-engine-claims.md §L8): this record used to list nvfp4, mxfp4, exl2, exl3 and safetensors as supported formats. None of them is a loadable format: llama.cpp loads GGUF, and NVFP4/MXFP4 are GGUF tensor types rather than separate formats; EXL2/EXL3 are ExLlamaV2/V3 formats that ship as safetensors and are loaded by exllamav2/exllamav3, not here; safetensors reaches llama.cpp only through convert_hf_to_gguf.py, i.e. as GGUF after conversion. supported_formats is now gguf alone. SYCL added to supported_backends: docs/build.md documents an Intel-GPU SYCL backend (targets and build flags), so its absence was an omission rather than a negative finding (engine-llamacpp-build)."
 }
