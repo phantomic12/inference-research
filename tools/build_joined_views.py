@@ -211,9 +211,13 @@ def build_compatibility() -> dict:
     # Build engine info
     engine_info = {}
     for eid in ENGINES:
-        e = engines.get(eid, {})
+        # ENGINES holds the display/matrix key ("llama.cpp"); records are keyed by
+        # their file id ("llama-cpp"). Looking up by the label left llama.cpp with
+        # an empty entry (no license, no backends) and a rid that 404s.
+        rec_id = eid if eid in engines else eid.replace(".", "-")
+        e = engines.get(rec_id, {})
         engine_info[eid] = {
-            "rid": f"engines/{eid}",
+            "rid": f"engines/{rec_id}",
             "name": e.get("name", eid),
             "status": e.get("status"),
             "license": e.get("license"),
