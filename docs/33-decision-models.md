@@ -11,17 +11,18 @@ Within the Decision Index the weight is fixed by the suite, not by us: knowledge
 
 | # | Model | Index | Know. | Lang. | Retr. | Tools | Arts | Median ms | p95 ms | ECE | Params | Base |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 1 | [karpo-decision-31B](https://huggingface.co/MachinePulseAI/karpo-decision-31B) | **73.86** | 65.5 | 76.8 | 76.4 | 88.4 | 68.2 | 94 | 586 | 0.048 | 31.3B | `google/gemma-4-31B-it` |
 | 2 | [Fastino GLiDE 1.2](https://huggingface.co/fastino/GLiDE) | **73.37** | 62.3 | 75.8 | 72.8 | 87.3 | 62.6 | 122 | 1545 | 0.021 | 27.8B | `Qwen/Qwen3.8-27B` |
+| 3 | [karpo-decision-31B](https://huggingface.co/MachinePulseAI/karpo-decision-31B) | **73.86** | 65.5 | 76.8 | 76.4 | 88.4 | 68.2 | 94 | 586 | 0.048 | 31.3B | `google/gemma-4-31B-it` |
 | 6 | [KnowLine 31B Gen1.5](https://huggingface.co/PelaAI/KnowLine-31B-Gen1.5) | **71.91** | 59.4 | 72.8 | 73.2 | 85.4 | 60.5 | 202 | 2633 | 0.033 | 31.3B | `google/gemma-4-31B-it` |
 | 12 | [Sieve 31B v3](https://huggingface.co/sthanika-ai/Sieve-31B-v3) | **71.10** | 61.2 | 71.6 | 76.1 | 86.9 | 62.2 | 232 | 1520 | 0.054 | 31.3B | `google/gemma-4-31B-it` |
-| 14 | [Turion Jev 31B](https://huggingface.co/turion-ai/turion-jev-31b) | **70.47** | 55.4 | 69.9 | 71.2 | 78.7 | 51.3 | 144 | 815 | 0.019 | 31.3B | `google/gemma-4-31B-it` |
-| 17 | [vLLM-SR d3-ultra (Decision 3.0, 27B)](https://huggingface.co/vllm-sr/d3-ultra) | **70.18** | 62.3 | 72.3 | 71.8 | 87.8 | 63.5 | 200 | 674 | 0.067 | 26.1B | `Qwen/Qwen3.8-27B` |
-| 30 | [Perplexity Decider v1.2 (27B)](https://huggingface.co/perplexity-ai/pplx-decider-v1.2) | **67.98** | 55.3 | 71.9 | 68.1 | 85.4 | 56.2 | 144 | 1552 | 0.055 | 26.1B | `Qwen/Qwen3.8-27B` |
-| 31 | [AutoTrust-JEV-27B v1.1](https://huggingface.co/autotrust/AutoTrust-JEV-27B-v1.1) | **67.95** | 55.2 | 73.4 | 67.0 | 85.2 | 51.0 | 80 | 861 | 0.067 | 27.4B | `Qwen/Qwen3.8-27B` |
-| 129 | [Cerno 4B](https://huggingface.co/apertixai/cerno-4b) | **53.88** | 46.6 | 69.0 | 70.5 | 87.9 | 49.6 | 55 | 472 | 0.074 | 4.2B | `Qwen/Qwen3.5-4B` |
+| 20 | [Turion Jev 31B](https://huggingface.co/turion-ai/turion-jev-31b) | **70.47** | 55.4 | 69.9 | 71.2 | 78.7 | 51.3 | 144 | 815 | 0.019 | 31.3B | `google/gemma-4-31B-it` |
+| 24 | [vLLM-SR d3-ultra (Decision 3.0, 27B)](https://huggingface.co/vllm-sr/d3-ultra) | **70.18** | 62.3 | 72.3 | 71.8 | 87.8 | 63.5 | 200 | 674 | 0.067 | 26.1B | `Qwen/Qwen3.8-27B` |
+| 40 | [Perplexity Decider v1.2 (27B)](https://huggingface.co/perplexity-ai/pplx-decider-v1.2) | **67.98** | 55.3 | 71.9 | 68.1 | 85.4 | 56.2 | 144 | 1552 | 0.055 | 26.1B | `Qwen/Qwen3.8-27B` |
+| 41 | [AutoTrust-JEV-27B v1.1](https://huggingface.co/autotrust/AutoTrust-JEV-27B-v1.1) | **67.95** | 55.2 | 73.4 | 67.0 | 85.2 | 51.0 | 80 | 861 | 0.067 | 27.4B | `Qwen/Qwen3.8-27B` |
+| 85 | [clef-2](https://huggingface.co/Cloudflare/clef-2) | **61.73** | 73.5 | 69.6 | 80.3 | 88.5 | 75.7 | 328 | 723 | 0.032 | 56.8B | `Qwen/Qwen4-35B-A3B` |
+| 153 | [Cerno 4B](https://huggingface.co/apertixai/cerno-4b) | **53.88** | 46.6 | 69.0 | 70.5 | 87.9 | 49.6 | 55 | 472 | 0.074 | 4.2B | `Qwen/Qwen3.5-4B` |
 
-`*` = self-reported. 0 of 9 rows are the author's own run and the upstream board has not reproduced them; every other row is board-validated on one NVIDIA RTX PRO 6000.
+`*` = self-reported. 0 of 10 rows are the author's own run and the upstream board has not reproduced them; every other row is board-validated on one NVIDIA RTX PRO 6000.
 
 
 ## Previous board edition (not comparable)

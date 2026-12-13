@@ -1,0 +1,87 @@
+{
+  "id": "minicpm5-15b-a2-5b-unbound",
+  "type": "model",
+  "name": "MiniCPM5-15B-A2.5B-Unbound",
+  "family": "minicpm",
+  "vendor": "nokeepai",
+  "release_year": 2026,
+  "architecture": "moe",
+  "task": "text-generation",
+  "params_b": 15.003,
+  "active_params_b": 2.5,
+  "num_experts": 161,
+  "experts_per_token": 16,
+  "shared_expert": true,
+  "hidden_size": 2048,
+  "num_layers": 28,
+  "num_kv_heads": 2,
+  "head_dim": 128,
+  "gqa_ratio": 16.0,
+  "max_position_embeddings": 524288,
+  "context_scaling": "Inherited unchanged from openbmb/MiniCPM5-15B-A2.5B (config.json max_position_embeddings 524288). This derivative does not publish a context-extension recipe of its own.",
+  "context_scaling_method": "native",
+  "activation": "silu (hidden_act)",
+  "attention_variant": "Dense GQA on all 28 layers, 32 query heads / 2 KV heads, head_dim 128, gated attention (use_gated_attention true). No linear-attention or hybrid layers - the 28.7 KB/token KV cache grows with context.",
+  "layer_types": [],
+  "attention_layer_indices": [],
+  "kv_cache_bytes_per_token": 28672,
+  "flops_per_token_active": 5000000000.0,
+  "open_weights": true,
+  "license": "apache-2.0",
+  "base_model": "openbmb/MiniCPM5-15B-A2.5B",
+  "derivative_kind": "finetune",
+  "notes": "ADDED 2026-12-13 from the trending sweep. A derivative of openbmb/MiniCPM5-15B-A2.5B, not a new base: same config.json (28 layers, hidden 2048, 160 routed + 1 shared expert, 2.5B active, 512K native context), same 15.003 safetensors parameters, Apache-2.0. The author calls it an uncensored build; the catalog records it because the card prints a base-vs-tuned table on four capability tests where the tuned column wins, not because of the refusal numbers. Repo created 2026-12-05. Hardware gate: passes easily (active 2.5B <= 40; params_b x 0.5 GiB = 7.5 <= 128); the card's own Q4_K_M GGUF is 9.1 GB, which is the low-VRAM path.\n\nWHY IT IS WORTH A RECORD: the card's 'Delta vs Stock' table pairs EVERY row against the author's own re-run of stock MiniCPM5-15B-A2.5B on the same sample, so the comparison is same-test by construction: GPQA Diamond 70.2 vs 62.1 (n=198, +8.1), MMLU-Pro 81.0 vs 77.5 (n=200, +3.5), HumanEval Python 97.0 vs 93.9 (n=164, +3.1, 159/164 pass@1), GSM8K 96.0 vs 95.0 (n=200, thinking ON, 0% caps, +1.0 - inside noise at that n). No class verdict is claimed against other records: the harness differs (see the caveat below).\n\nWHAT IT LOSES, printed by the card itself: IFEval strict 84.7 vs the same author's stock run 88.0 (n=541, -3.3) - the card calls this its one loss out of seven paired capability tests. That is the only capability regression it admits.\n\nCAVEAT THAT MATTERS MORE THAN THE WIN: the author's re-run of the BASE scores 62.1 on GPQA Diamond while the base record itself carries 84.4 on the same-named test from the openbmb card. A 22-point gap on the same benchmark is a harness/prompt difference, not a capability difference, so these rows are only comparable INSIDE this card - do NOT put 70.2 next to the 84.4 in a ranking. Recorded with vendor_claim: true for that reason. The card also prints an internal 'unboundBench v3' delivery score (62.1% of 1,000 paired prompts, #15/31) and EQ-Bench creative-writing figures (slop 11.49, Elo 1465.64) - both are single-turn prose/refusal metrics on the vendor's own suite and are not capability claims, so they are not transcribed as benchmark rows. Reported decode speed (263 tok/s H100, 199 tok/s RTX PRO 6000 BF16, 181 tok/s Q4_K_M, single stream) is unverified vendor hardware.\n\nHONEST READ: on this card's own numbers it is a 15B/2.5B-A2.5B MoE with roughly +3 to +8 points over its stock base on four standard tests and one IFEval loss, bought by giving up refusals. That is a real but modest capability delta; the size-class-relative claim ('best at <=15B') is the author's, not something any catalog benchmark supports.",
+  "status": "verified",
+  "confidence": 0.5,
+  "updated": "2026-12-13",
+  "sources": [
+    "hf-nokeepai-minicpm5-15b-a2-5b-unbound"
+  ],
+  "benchmarks": [
+    {
+      "name": "GPQA Diamond",
+      "score": 70.2,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nokeepai-minicpm5-15b-a2-5b-unbound",
+      "vendor_claim": true,
+      "config": "Card 'Delta vs Stock' table, column 'MiniCPM5-15B-A2.5B-Unbound', n=198, code-marked. Base column is the author's OWN re-run of stock openbmb/MiniCPM5-15B-A2.5B (62.1, 123/198), not a copy of the base card - and that author run disagrees sharply with the base card's 84.4 on the same-named test, so only this card's internal pair is comparable. Delta +8.1."
+    },
+    {
+      "name": "MMLU-Pro",
+      "score": 81.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nokeepai-minicpm5-15b-a2-5b-unbound",
+      "vendor_claim": true,
+      "config": "Same card table, column this model, n=200. Base column 77.5 is the author's own stock run. Delta +3.5. Harness not printed beyond sample size."
+    },
+    {
+      "name": "HumanEval",
+      "score": 97.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nokeepai-minicpm5-15b-a2-5b-unbound",
+      "vendor_claim": true,
+      "config": "Same card table, 'HumanEval Python (n=164, unit tests)', pass@1 = 159/164. Base column 93.9 is the author's own stock run. Delta +3.1."
+    },
+    {
+      "name": "GSM8K",
+      "score": 96.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nokeepai-minicpm5-15b-a2-5b-unbound",
+      "vendor_claim": true,
+      "config": "Same card table, 'GSM8K Thinking ON, n=200', 0% caps hit. Base column 95.0 (thinking ON). Delta +1.0 - inside noise at n=200; thinking OFF is 95.5 with no stock OFF column printed."
+    },
+    {
+      "name": "IFEval (strict)",
+      "score": 84.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nokeepai-minicpm5-15b-a2-5b-unbound",
+      "vendor_claim": true,
+      "config": "Same card table, n=541. LOSES to the author's stock run 88.0 - delta -3.3. The card's own summary calls this its one loss out of seven paired capability tests."
+    }
+  ]
+}
