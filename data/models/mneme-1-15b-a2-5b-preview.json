@@ -1,0 +1,96 @@
+{
+  "id": "mneme-1-15b-a2-5b-preview",
+  "type": "model",
+  "name": "mneme-1-15B-A2.5B-preview",
+  "family": "minicpm",
+  "vendor": "TheRofli",
+  "release_year": 2026,
+  "architecture": "moe",
+  "task": "text-generation",
+  "params_b": 15.003,
+  "active_params_b": 2.5,
+  "num_experts": 161,
+  "experts_per_token": 16,
+  "shared_expert": true,
+  "hidden_size": 2048,
+  "num_layers": 28,
+  "num_kv_heads": 2,
+  "head_dim": 128,
+  "gqa_ratio": 16.0,
+  "max_position_embeddings": 524288,
+  "context_scaling": "Inherited unchanged from openbmb/MiniCPM5-15B-A2.5B (config.json max_position_embeddings 524288). This derivative does not publish a context-extension recipe of its own.",
+  "context_scaling_method": "native",
+  "activation": "silu (hidden_act)",
+  "attention_variant": "Dense GQA on all 28 layers, 32 query heads / 2 KV heads, head_dim 128, gated attention (use_gated_attention true). No linear-attention or hybrid layers - the 28.7 KB/token KV cache grows with context.",
+  "layer_types": [],
+  "attention_layer_indices": [],
+  "kv_cache_bytes_per_token": 28672,
+  "flops_per_token_active": 5000000000.0,
+  "open_weights": true,
+  "license": "apache-2.0",
+  "base_model": "openbmb/MiniCPM5-15B-A2.5B",
+  "derivative_kind": "rl",
+  "notes": "ADDED 2026-12-14. A rl of openbmb/MiniCPM5-15B-A2.5B, not a new base model: same config.json, same 15.003 parameters (identical tensor set). Recorded as a contender because it publishes benchmark evidence against its own base; the evidence rows below are card-sourced and marked vendor_claim. Licence apache-2.0, repo created 2026-12-12.\n\nARCHITECTURE: inherited from the base record (models/minicpm5-15b-a2-5b) - sparse MoE, 161 experts total (160 routed + 1 shared) with 16 routed per token plus the shared one, 28 layers, hidden 2048, 32 query / 2 KV heads, head_dim 128, gated attention on every layer. kv_cache_bytes_per_token 28,672 = 28 layers x 2 kv_heads x 128 head_dim x 2 (K and V) x 2 bytes, no linear-attention or sliding-window layers, so it grows with context. HARDWARE GATE: passes comfortably - active 2.5B <= 40 and 15.003 x 0.5 GiB = 7.5 GiB <= 128; at Q4_K_M the whole model is roughly 8-9 GB, so on this user's box it runs fully resident with the 16-of-160 routing keeping decode bandwidth-bound on 2.5B of weights per token.\n\nHOW THE EVIDENCE MUST BE READ (three honesty checks):\n(a) THE BASE COLUMN IS NOT THE BASE MODEL CARD'S NUMBER. The card runs BOTH models itself at a 16K output limit and prints MiniCPM5 at LiveCodeBench v6 48.0, where the base's own vendor card claims 82.1 (internal eval, think mode). That is a 34-point gap for the same model on the same benchmark name, so the pair (48.0 -> 56.6) is only valid inside this card; it must never be subtracted from, or compared against, models/minicpm5-15b-a2-5b's recorded 82.1. The catalog's base record stays the authoritative base figure and this record claims only the relative lift.\n(b) NO HARNESS, NO SAMPLE COUNT. The card names no evaluation framework, seed, sample count, decoding temperature or thinking mode for any of the six rows. It does print that answers finished within the 16K budget more often (99 of 175 LiveCodeBench problems solved vs 84), which is a length-budget effect as much as a capability one.\n(c) IT LOSES TWO ROWS. MMLU-Pro 78.5 vs base 81.1 (-2.6) and Multi-IF English 78.9 vs 82.5 (-3.6) - the instruction-following slice regressed, which is the trade the card itself prints and which matters for a model marketed on structured output.\nRESULT: 4 wins / 2 losses against its own base, biggest win LiveCodeBench +8.6 and AIME +5.0. Preview checkpoint: SFT then GSPO, step 75 of 150.",
+  "status": "verified",
+  "confidence": 0.5,
+  "updated": "2026-12-14",
+  "sources": [
+    "hf-therofli-mneme-1-15b-a2-5b-preview"
+  ],
+  "benchmarks": [
+    {
+      "name": "LiveCodeBench v6 pass@1 (16K output)",
+      "score": 56.6,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-therofli-mneme-1-15b-a2-5b-preview",
+      "vendor_claim": true,
+      "config": "Card 'Public benchmarks' table, column 'mneme-1' vs column 'MiniCPM5' (base, 48.0): +8.6. Base column is the base model under the card's own BF16 harness at a 16K output cap, not another quant - BUT the base's own vendor card prints 82.1 for 'LiveCodeBench v6' (internal eval, think mode), so these two 82.1/48.0 figures are the same benchmark name under two harnesses and must not be compared. Within-card pair only. Card prints no harness name or sample count for any row; it does state 99 of 175 problems solved vs 84 for the base at the 16K cap. Checkpoint is SFT + GSPO step 75 of 150."
+    },
+    {
+      "name": "AIME 2025 + 2026 avg@8 (16K output)",
+      "score": 67.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-therofli-mneme-1-15b-a2-5b-preview",
+      "vendor_claim": true,
+      "config": "Same table, base column 62.1: +5.0. avg@8 over the two AIME sets combined as the card defines the row; no per-set split printed and no harness named."
+    },
+    {
+      "name": "BFCL v3 core (11 single-turn categories, 4K output)",
+      "score": 85.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-therofli-mneme-1-15b-a2-5b-preview",
+      "vendor_claim": true,
+      "config": "Same table, base 85.0: +0.8 macro accuracy. model-index YAML in the same card repeats 85.8, so this is the vendor's own run."
+    },
+    {
+      "name": "IFBench strict (16K output)",
+      "score": 56.3,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-therofli-mneme-1-15b-a2-5b-preview",
+      "vendor_claim": true,
+      "config": "Same table, base 56.0: +0.3. Smallest of the four wins and inside sampling noise at any plausible n."
+    },
+    {
+      "name": "MMLU-Pro (1,008 questions, 16K output)",
+      "score": 78.5,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-therofli-mneme-1-15b-a2-5b-preview",
+      "vendor_claim": true,
+      "config": "LOSS. Same table, base 81.1: -2.6."
+    },
+    {
+      "name": "Multi-IF English (300 dialogues, 8K per turn)",
+      "score": 78.9,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-therofli-mneme-1-15b-a2-5b-preview",
+      "vendor_claim": true,
+      "config": "LOSS. Same table, base 82.5: -3.6, the largest regression the card prints."
+    }
+  ]
+}
