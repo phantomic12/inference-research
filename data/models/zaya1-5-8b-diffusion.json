@@ -1,0 +1,129 @@
+{
+  "id": "zaya1-5-8b-diffusion",
+  "type": "model",
+  "name": "ZAYA1.5-8B-Diffusion",
+  "status": "verified",
+  "confidence": 0.66,
+  "updated": "2026-12-16",
+  "sources": [
+    "zyphra-zaya1-5-8b-diffusion-model-card"
+  ],
+  "family": "zaya",
+  "vendor": "Zyphra",
+  "release_year": 2026,
+  "architecture": "diffusion",
+  "params_b": 9.511,
+  "active_params_b": 1.3,
+  "num_experts": 16,
+  "experts_per_token": 1,
+  "shared_expert": false,
+  "hidden_size": 2048,
+  "num_layers": 40,
+  "num_kv_heads": 2,
+  "head_dim": 128,
+  "gqa_ratio": 4.0,
+  "max_position_embeddings": 131072,
+  "context_scaling": "131,072 tokens natively; config.json sets rope_parameters with both a 'hybrid' profile (rope_theta 5,000,000, partial_rotary_factor 0.5) and a 'hybrid_sliding' profile (rope_theta 10,000, partial_rotary_factor 0.5), i.e. mixed full and sliding-window rotary layers. The card prints no YaRN/NTK extension recipe and states 131,072 as the trained window.",
+  "activation": "silu",
+  "attention_variant": "40 layers, each 'compressed convolutional attention' (CCA) followed by a top-1 mixture of experts. config.json (model_type zaya): num_attention_heads 8, num_key_value_heads 2, head_dim 128, num_experts 16, num_experts_per_tok 1, moe_intermediate_size 2048, router_hidden_size 256, vocab 262,272 tied with the LM head, sliding_window null. CCA is not defined in a published technical report yet, so treat the name as vendor prose.",
+  "kv_cache_bytes_per_token": 40960,
+  "flops_per_token_active": 2600000000.0,
+  "open_weights": true,
+  "license": "apache-2.0",
+  "notes": "ADDED 2026-12-16 by the trending sweep (rank 13 by trendingScore at crawl, 2,530 downloads / 245 likes). HF API createdAt 2026-12-09, card lastModified 2026-12-10. Zyphra had exactly one catalog record (zamba-7b, a bidirectional-Mamba hybrid) and no ZAYA record at all; the only other diffusion-LM records are llada2-2-mini (1.4B active MoE diffusion), llada-8b-instruct and flung-8b, none of which carries an agentic SWE row. WHY IT EARNS A RECORD: it is the catalog's best model in the sub-2B-ACTIVE class on three tests at once - SWE-bench Verified 61.1 vs lfm3-1-7b 43.4, Terminal-Bench 2.1 27.7 vs 12.92, LiveCodeBench v6 77.3 vs 73.46 - and it beats llada2-2-mini, the only other diffusion record with an LCB v6 row, 77.3 vs 28.14. THE CLASS DEFINITION IS THE CONTESTABLE PART, so state it plainly: this is a win in the ACTIVE-parameter class (1.3B active), which is the class this repo's hardware filter cares about, NOT a win in the 5-10B dense class. On the same tests it LOSES to dense small models already in the catalog: ornith-1-5-9b 70.6 SWE-bench Verified, nanbeige4-3-3b 68.57 Terminal-Bench 2.1 and 80.15 LCB v6, twil-8b 81.6 LCB v6, spark-x2-6-4b 81.3 HMMT Feb 2026. A reader who ranks by total parameters will read this record as a loss, and on those shared tests they are right. The card is honest about its own weak spot: Limitations says AA-LCR 'is its weakest result for its size' and prints it trailing two smaller models. PARAMS: safetensors total 9,511,905,784 (BF16 9,511,905,104 + F32 680). The card splits this into 8.8B of text model plus 0.67B of diffusion draft heads ('their own output layer and the rank-256 Markov head'), = 9.5B in the checkpoint, which reconciles with the tensor total. ACTIVE 1.3B is the vendor figure, not derived here; the card says it INCLUDES the embedding table and that without it the active count is 0.75B. flops_per_token_active = 2 x 1.3e9 = 2.6e9 is the schema's one-pass convention and does NOT describe this model's serving cost: one forward pass verifies 8 causal positions and drafts 16 mask positions, so a pass commits about 3.2 tokens (2.2 drafts accepted per pass measured), up to 2.1x faster than autoregressive decoding. Read the throughput row, not the FLOPs figure. KV: the card prints 40 KiB per token in BF16 and the arithmetic agrees exactly - 40 layers x 2 KV heads x 128 head_dim x 2 (K and V) x 2 bytes = 40,960 B. That is a small cache for a 131k window (5 GiB resident at full context), which is the reason this model is interesting on a 16-24 GB card. DECODING: single-forward self-speculative diffusion is the recommended mode and the card claims it is lossless by construction (same output distribution at any temperature); measured 2.1x over autoregressive at 1 request and 1.4x at 128 concurrent on one B200, 1,215 tok/s single-stream / 25,468 aggregate, FP8, decode time only. Those are B200 numbers and say nothing about consumer hardware - do not extrapolate. Transformers loads the checkpoint but decodes autoregressively with no speedup; the fast path needs the vLLM 'zaya' images (NVIDIA Blackwell/H200 and AMD MI355X). EVIDENCE QUALITY: the card's eval table is markdown with a text column per model, so every number above was read off characters, not off a chart image - unusual for this feed. Caveat not mine to resolve: every comparison column is the vendor's own run under a harness the vendor chose (Hermes, Pi, Terminus-2, 'native harness'), and Zyphra trained the model, so all six columns in that table are vendor claims including the competitors' numbers. The technical report is promised and unpublished, so the architecture prose (CCA, TiDAR-style masked-block loss) is uncorroborated.",
+  "release_date": "2026-12-09",
+  "task": "text-generation",
+  "context_scaling_method": "other",
+  "benchmarks": [
+    {
+      "name": "SWE-bench Verified",
+      "score": 61.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "zyphra-zaya1-5-8b-diffusion-model-card",
+      "vendor_claim": true,
+      "config": "Card eval table row 'SWE-bench Verified', Setup column 'Hermes', column 'ZAYA1.5-8B-Diffusion', thinking forced on (enable_thinking: true), temperature 0.6, top_p 0.95. Same harness per row across all six printed columns. WIN vs the catalog's best model in this ACTIVE class: lfm3-1-7b 43.4 (1.729B active) was the previous best under 2B active, so this is +17.7. LOSES to larger-parameter models on the same test: ornith-1-5-9b 70.6 (9.653B dense), spark-x2-6-4b 62.8, nemotron-labs-dory1-4b 61.8, frognano-4b-2609 61.5. Of the card's own under-10B columns it beats Ling-3.0-Tiny 48.1 and Qwen3.5-4B 51.1."
+    },
+    {
+      "name": "SWE-bench Pro v2",
+      "score": 58.3,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "zyphra-zaya1-5-8b-diffusion-model-card",
+      "vendor_claim": true,
+      "config": "Card eval table row 'SWE-bench Pro v2', Setup column 'Pi'. NOT comparable to the catalog's bare 'SWE-bench Pro' rows (nanbeige4-3-3b 67.85), which print no version suffix - recorded with the v2 tag precisely so it is not silently ranked against the untagged ones. Beats the card's in-class columns: Ling-3.0-Tiny 45.6, Qwen3.5-4B 35.8. LOSES to the card's own 33B column Laguna XS 2.1 at 77.4."
+    },
+    {
+      "name": "Terminal-Bench 2.1",
+      "score": 27.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "zyphra-zaya1-5-8b-diffusion-model-card",
+      "vendor_claim": true,
+      "config": "Card eval table row 'Terminal-Bench 2.1', Setup column 'Terminus-2'. WIN against the catalog's sub-2B-active class (previous best lfm3-1-7b 12.92 on an OpenCode harness), but LOSES badly to the small-dense class: nanbeige4-3-3b 68.57, sensenova-loop-9b 59.55, ornith-1-5-9b 46.2. The card prints Ling-3.0-Tiny at the same 27.7, so this row TIED its closest in-class competitor rather than beating it."
+    },
+    {
+      "name": "LiveCodeBench v6",
+      "score": 77.3,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "zyphra-zaya1-5-8b-diffusion-model-card",
+      "vendor_claim": true,
+      "config": "Card eval table row 'LiveCodeBench v6', Setup column '100-prompt subset'. A subset, not the full suite, so only loosely comparable to full-set LCB v6 rows. WIN against the catalog's sub-2B-active class (previous best lfm3-1-7b 73.46) and against the only other diffusion record with an LCB v6 row (llada2-2-mini 28.14). LOSES to twil-8b 81.6, nanbeige4-3-3b 80.15 and nemotron-3.5-lightning 78.2."
+    },
+    {
+      "name": "HMMT Feb 2026",
+      "score": 77.5,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "zyphra-zaya1-5-8b-diffusion-model-card",
+      "vendor_claim": true,
+      "config": "Card eval table row 'HMMT Feb 2026', single response, no tools. Best in the card's own table (beats Nemotron 3.5 Lightning 75.3, Ling-3.0-Tiny 66.5 and LFM2.5-24B-A2B 71.4). LOSES to spark-x2-6-4b 81.3 in the catalog, a 4.11B dense model on the same contest."
+    },
+    {
+      "name": "IFBench",
+      "score": 68.5,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "zyphra-zaya1-5-8b-diffusion-model-card",
+      "vendor_claim": true,
+      "config": "Card eval table row 'IFBench', Setup column 'prompt-level strict'. The strict variant is why this sits below the loose-IFBench rows other cards print (e.g. nemotron-labs-dory1-4b 79.0) and it must not be ranked against them. Beaten inside its own table by LFM2.5-24B-A2B 72.1 and Nemotron 3.5 Lightning 71.3."
+    },
+    {
+      "name": "AA-LCR",
+      "score": 57.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "zyphra-zaya1-5-8b-diffusion-model-card",
+      "vendor_claim": true,
+      "config": "Card eval table row 'AA-LCR'. The card's own Limitations section names this as its weakest result for its size: it trails both smaller in-class models, Ling-3.0-Tiny 60.5 and Qwen3.5-4B 64.0. LOSES to nanbeige4-3-3b 79.12, nemotron-labs-dory1-4b 73.0 and spark-x2-6-4b 67.3 in the catalog too."
+    },
+    {
+      "name": "AA-Omniscience (non-hallucination rate)",
+      "score": 67.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "zyphra-zaya1-5-8b-diffusion-model-card",
+      "vendor_claim": true,
+      "config": "Card row 'AA-Omniscience', Setup column 'non-hallucination rate'. This is the non-hallucination axis, NOT the accuracy axis: catalog rows named plain 'AA-Omniscience' record accuracy (lfm2-5-8b-a1b -24.7, lfm3-1-7b 0.5) and must not be compared against it. Inside the card it beats all five comparison columns except Nemotron 3.5 Lightning 68.2."
+    },
+    {
+      "name": "HLE-Diamond (reasoning subset)",
+      "score": 6.6,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "zyphra-zaya1-5-8b-diffusion-model-card",
+      "vendor_claim": true,
+      "config": "Card row 'HLE-Diamond', Setup column 'reasoning subset'. A subset, so not comparable to full-HLE rows (ornith-1-5-9b 20.2 no-tools, spark-x2-6-4b 17.9). Ties LFM2.5-24B-A2B at 6.6 and beats Ling-3.0-Tiny 5.0, Qwen3.5-4B 4.3 and Laguna XS 2.1 6.3."
+    },
+    {
+      "name": "Average of 16 evals (card composite)",
+      "score": 49.5,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "zyphra-zaya1-5-8b-diffusion-model-card",
+      "vendor_claim": true,
+      "config": "Card row 'Average of 16' - the vendor's own unweighted mean over the 16 evals it printed, thinking forced on. A composite, so NOT comparable to any single-benchmark row in the catalog and it must never be averaged into one. Recorded because it is the card's headline claim: 49.5 for this 8.8B/1.3B model against 40.5 (Ling-3.0-Tiny), 37.2 (Qwen3.5-4B), 40.9 (LFM2.5-24B-A2B), 49.5 (Nemotron 3.5 Lightning 32B/3.6B) and 41.8 (Laguna XS 2.1 33B/3.0B) - level with a 32B model at roughly a third of the active compute, and ahead of all three of the card's under-10B columns."
+    }
+  ]
+}
