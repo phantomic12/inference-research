@@ -1,0 +1,24 @@
+{
+  "id": "qwen3-8-27b-ifbench-71-0-on-finetune-cards-vs-79-5-on-qwen-s-own",
+  "type": "gotcha",
+  "name": "Qwen3.8-27B IFBench: 71.0 on finetune cards vs 79.5 on Qwen's own card",
+  "class": "measurement",
+  "status": "verified",
+  "confidence": 0.8,
+  "updated": "2026-12-17",
+  "sources": [
+    "hf-qwen3-8-27b-card",
+    "hf-loyalai-loyal-6gb"
+  ],
+  "affects": [],
+  "concepts": [
+    "IFBench",
+    "instruction-following",
+    "vendor-vs-third-party-harness"
+  ],
+  "symptom": "Two cards print a number for the same benchmark name on the same model 8.5 points apart: data/models/qwen3-8-27b.json carries IFBench 79.5 (from Qwen's own model card, vendor_claim, record updated 2026-11-28), while the LoyalAI/loyal-6gb card prints Qwen 3.8 27B IFBench 71.0 as the base column of its comparison table (read 2026-12-17). A finetune card that copies only its own table therefore makes the tuned model look better than the base on a metric where the base's own vendor claims a higher number.",
+  "root_cause": "Not printed by either card, so this is a list of candidates and not an answer. Possible: a different IFBench version or prompt subset (IFBench has strict and loose variants and periodic refreshes); thinking vs non-thinking serving mode (Qwen3.8-27B's own card is a thinking-mode model, and a base column run with thinking disabled loses a large IFBench chunk); or LoyalAI re-running the base on their own harness instead of quoting Qwen, in which case 71.0 is a third-party measurement and 79.5 is a vendor claim and the two are not the same quantity at all. The LoyalAI card does not state which base revision, harness, or generation settings produced its base column - it only labels it 'Qwen 3.8 27B at full 16-bit size'.",
+  "workaround": "Never quote a finetune card's base column as the base model's score - check the base's own record first. Where the two disagree (as here) keep both, say which one you are using, and treat the tuned-vs-base delta as bounded rather than exact: on IFBench, Loyal 6GB's 75.9 is +4.9 against the 71.0 in its own table but -3.6 against the 79.5 the catalog holds for the base, so the honest statement is 'IFBench is a wash; the direction depends on which base measurement you trust'. The other five rows on that card have no catalog counterpart for the base and are not affected by this specific conflict, but they carry the same unknown-harness risk.",
+  "severity": "minor",
+  "notes": "ADDED 2026-12-17 during the trending sweep, when the Loyal 6GB table was checked against data/models/qwen3-8-27b.json and the IFBench rows did not agree. Per AGENTS.md both values stand and the conflict is recorded rather than resolved. Worth watching: if another Qwen3.8 finetune card appears quoting the same 71.0 base column, that points to a shared third-party harness (making 71.0 a real, reproducible non-thinking measurement and 79.5 the thinking-mode claim) - one occurrence cannot distinguish those explanations."
+}

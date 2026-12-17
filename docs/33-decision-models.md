@@ -19,10 +19,12 @@ Within the Decision Index the weight is fixed by the suite, not by us: knowledge
 | 24 | [vLLM-SR d3-ultra (Decision 3.0, 27B)](https://huggingface.co/vllm-sr/d3-ultra) | **70.18** | 62.3 | 72.3 | 71.8 | 87.8 | 63.5 | 200 | 674 | 0.067 | 26.1B | `Qwen/Qwen3.8-27B` |
 | 40 | [Perplexity Decider v1.2 (27B)](https://huggingface.co/perplexity-ai/pplx-decider-v1.2) | **67.98** | 55.3 | 71.9 | 68.1 | 85.4 | 56.2 | 144 | 1552 | 0.055 | 26.1B | `Qwen/Qwen3.8-27B` |
 | 41 | [AutoTrust-JEV-27B v1.1](https://huggingface.co/autotrust/AutoTrust-JEV-27B-v1.1) | **67.95** | 55.2 | 73.4 | 67.0 | 85.2 | 51.0 | 80 | 861 | 0.067 | 27.4B | `Qwen/Qwen3.8-27B` |
+| 44 | [Perplexity Decider v1.3 (27B)](https://huggingface.co/perplexity-ai/pplx-decider-v1.3) | **67.67** | 60.7 | 72.5 | 70.5 | 85.9 | 54.7 | 139 | 1513 | 0.042 | 26.1B | `Qwen/Qwen3.8-27B` |
 | 85 | [clef-2](https://huggingface.co/Cloudflare/clef-2) | **61.73** | 73.5 | 69.6 | 80.3 | 88.5 | 75.7 | 328 | 723 | 0.032 | 56.8B | `Qwen/Qwen4-35B-A3B` |
+| 143 | [Perplexity Decider Flash v1.3 (4B)](https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3) | **55.14** | 49.0 | 68.0 | 67.1 | 83.6 | 43.9 | 94 | 812 | 0.072 | 4.5B | `Qwen/Qwen3.5-4B` |
 | 153 | [Cerno 4B](https://huggingface.co/apertixai/cerno-4b) | **53.88** | 46.6 | 69.0 | 70.5 | 87.9 | 49.6 | 55 | 472 | 0.074 | 4.2B | `Qwen/Qwen3.5-4B` |
 
-`*` = self-reported. 0 of 10 rows are the author's own run and the upstream board has not reproduced them; every other row is board-validated on one NVIDIA RTX PRO 6000.
+`*` = self-reported. 0 of 12 rows are the author's own run and the upstream board has not reproduced them; every other row is board-validated on one NVIDIA RTX PRO 6000.
 
 
 ## Previous board edition (not comparable)
