@@ -1,0 +1,66 @@
+{
+  "id": "unlimited-svg",
+  "type": "model",
+  "name": "Unlimited SVG",
+  "family": "deepseek-vl2",
+  "vendor": "Baidu (ERNIE research)",
+  "release_year": 2026,
+  "release_date": "2026-11-25",
+  "architecture": "moe",
+  "task": "vision-language",
+  "status": "verified",
+  "confidence": 0.7,
+  "updated": "2026-12-17",
+  "sources": [
+    "hf-baidu-unlimited-svg"
+  ],
+  "params_b": 3.336,
+  "active_params_b": 0.5,
+  "num_experts": 64,
+  "experts_per_token": 6,
+  "shared_expert": true,
+  "hidden_size": 1280,
+  "num_layers": 12,
+  "num_kv_heads": 10,
+  "head_dim": 128,
+  "gqa_ratio": 1.0,
+  "max_position_embeddings": 32768,
+  "context_scaling": "Native 32,768 tokens in config.json (max_position_embeddings 32768). The model's long-context load comes from the OUTPUT side, not the input: a complex image's SVG runs past 10,000 generated tokens, and the card claims real-time generation well past that length on ~0.5B active parameters. No long-context eval at the 32K ceiling is published.",
+  "context_scaling_method": "native",
+  "activation": "silu",
+  "attention_variant": "Standard multi-head attention on all 12 language layers of a DeepseekV2ForCausalLM tower (use_mla false, q_lora_rank and kv_lora_rank null, 10 query heads over 10 KV heads at head_dim 128 - no GQA compression, no MLA latent cache). Layer 0 is a dense FFN (first_k_dense_replace 1); layers 1-11 are sparse MoE with 64 routed experts of moe_intermediate_size 896, top-6 routing plus 2 always-on shared experts (topk_method greedy, n_group 1). Vision side is a DeepSeek-VL2-style tile path (model_type deepseek_vl_v2, tile_tag 2D, candidate resolution 1024x1024) over a deeplip_b_l CLIP-L/14-224-class encoder, projected by a single linear MLP projector into the 1280-wide language tower.",
+  "kv_cache_bytes_per_token": 61440,
+  "flops_per_token_active": null,
+  "open_weights": true,
+  "license": "mit",
+  "notes": "ADDED 2026-12-17 from the trending sweep (HF trendingScore, 47,014 downloads / 3,459 likes at read, repo created 2026-11-25; the benchmark repo and arXiv paper landed 2026-12-16, which is what pushed it back into trending a month after release). params_b 3.336 is safetensors.total 3,336,106,240 straight from the API and includes the vision tower. active_params_b 0.5 is the CARD's own round claim ('activates only ~0.5B parameters per token'); DERIVED CHECK, done in this note rather than trusted: layer 0 dense 1280x6848x3 weights = 26.3M, each MoE layer = 6 routed experts x (1280x896x3) = 20.6M + 2 shared x 3.44M = 6.9M + attention q/k/v/o ~6.6M so ~34.1M, x 11 MoE layers = 375M, plus the dense layer = ~401M, plus embedding/lm_head lookups - just under 0.5B, so the card's figure is consistent with the config rather than a marketing round-down. kv_cache_bytes_per_token 61,440 = 12 layers x 10 KV heads x 128 head_dim x 2 (K and V) x 2 bytes fp16 (no MLA, so every layer holds a full per-token cache); at the full 32K context that is 1.9 GiB, so weights plus KV fit a 16-24 GB card with routed experts in RAM if the runtime supports deepseek_vl_v2. THE EVALUATION CAVEAT MATTERS MORE THAN THE SCORE: Unlimited SVG Bench is the AUTHORS' OWN benchmark, published the same day as the paper, and most rows it wins against are CLOSED MODELS scored on the authors' harness (Claude Opus 5.5 46.6, Qwen4 Max 45.8, GLM-5.4 38.9, Kimi K3.1 Pro 34.5, DeepSeek V4.1 Flash 26.6). Those figures are not comparable to any vendor's own reported number for those models and must not be read as 'beats Opus'. The defensible part is the ROUNDTABLE pin: five judge models scored the open model and no judge scored its own output, so 68.6 is an external judgment - but the two models ahead of it (GPT-6.2 Astra 77.7, Gemini 4 Carbon 76.4) are themselves roundtable members, so the ranking mixes an open model judged by others against closed models judged by others. Weakest dimension attributes (60.8%), strongest layout (87.0%) - the expected profile for a specialist that gets structure right and fine visual detail wrong. Single-task specialist (image -> editable SVG), not a general VLM. It earns a record on the active-parameter budget and a printed table that includes its losses, not on download count.",
+  "benchmarks": [
+    {
+      "name": "Unlimited SVG Bench (overall)",
+      "score": 68.6,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-baidu-unlimited-svg",
+      "vendor_claim": true,
+      "config": "Card table 'Unlimited SVG' row, Overall /100 with 95% bootstrap CI [67.5, 69.7] over 500 test images at 2048x2048. Overall = 0.50*VisualP + LPIPS + PSNR. Same table: GPT-6.2 Astra 77.7 and Gemini 4 Carbon 76.4 beat it; it beats Claude Opus 5.5 46.6, Qwen4 Max 45.8, GLM-5.4 38.9, Kimi K3.1 Pro 34.5, DeepSeek V4.1 Flash 26.6 - all closed models on the authors' harness. Authors' own new benchmark (arXiv 2612.24780); every row is the authors' run."
+    },
+    {
+      "name": "Unlimited SVG Bench layout pass rate",
+      "score": 87.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-baidu-unlimited-svg",
+      "vendor_claim": true,
+      "config": "Card per-dimension pass rate, its best of the five (Attr. 60.8, Action 74.3, Scene 66.4, Rel. 67.5). Still below GPT-6.2 Astra 93.4 and Gemini 4 Carbon 92.8 on the same dimension."
+    },
+    {
+      "name": "Unlimited SVG Bench attributes pass rate",
+      "score": 60.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-baidu-unlimited-svg",
+      "vendor_claim": true,
+      "config": "Card per-dimension pass rate, its worst of the five; below both roundtable leaders on this dimension (Gemini 4 Carbon 84.4, GPT-6.2 Astra 79.2). Fine visual detail is the failure mode."
+    }
+  ]
+}
