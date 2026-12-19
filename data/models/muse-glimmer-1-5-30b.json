@@ -1,0 +1,220 @@
+{
+  "id": "muse-glimmer-1-5-30b",
+  "type": "model",
+  "name": "Muse Glimmer 1.5 30B",
+  "status": "verified",
+  "confidence": 0.8,
+  "updated": "2026-12-19",
+  "sources": [
+    "meta-muse-glimmer-1-5-30b-model-card"
+  ],
+  "family": "muse-glimmer",
+  "vendor": "Meta Superintelligence Labs",
+  "release_year": 2026,
+  "release_date": "2026-12-10",
+  "architecture": "dense",
+  "task": "vision-language",
+  "params_b": 29.766,
+  "active_params_b": 29.766,
+  "num_experts": null,
+  "experts_per_token": null,
+  "shared_expert": null,
+  "hidden_size": 6656,
+  "num_layers": 52,
+  "num_kv_heads": 2,
+  "head_dim": 128,
+  "gqa_ratio": 16.0,
+  "max_position_embeddings": 1048576,
+  "context_scaling": "Native 1M+ per the card (config.json max_position_embeddings 1,048,576). No YaRN/NTK factor is printed; the card attributes long-context gains to extended-context training rather than to a scaling factor.",
+  "context_scaling_method": "native",
+  "activation": "silu",
+  "attention_variant": "Dense causal transformer on a [Local, Local, Local, Global] pattern: 39 of 52 layers sliding-window (window 2,048) and 13 global per config.json layer_types; 32 Q / 2 KV heads at head_dim 128 (GQA 16:1), gated attention, RoPE theta 500,000 on the local layers only, SwiGLU FFN 19,968. The card states the pattern as '[Local, Local, Local, Global] repeating'; 52 is not divisible by 4 and config.json ends on a global layer, so the tail is truncated rather than wrapped back to Local.",
+  "attention_layer_indices": [
+    3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 43, 47, 51
+  ],
+  "layer_types": [
+    "sliding_attention", "sliding_attention", "sliding_attention", "full_attention",
+    "sliding_attention", "sliding_attention", "sliding_attention", "full_attention",
+    "sliding_attention", "sliding_attention", "sliding_attention", "full_attention",
+    "sliding_attention", "sliding_attention", "sliding_attention", "full_attention",
+    "sliding_attention", "sliding_attention", "sliding_attention", "full_attention",
+    "sliding_attention", "sliding_attention", "sliding_attention", "full_attention",
+    "sliding_attention", "sliding_attention", "sliding_attention", "full_attention",
+    "sliding_attention", "sliding_attention", "sliding_attention", "full_attention",
+    "sliding_attention", "sliding_attention", "sliding_attention", "full_attention",
+    "sliding_attention", "sliding_attention", "sliding_attention", "full_attention",
+    "sliding_attention", "sliding_attention", "sliding_attention", "full_attention",
+    "sliding_attention", "sliding_attention", "sliding_attention", "full_attention",
+    "sliding_attention", "sliding_attention", "sliding_attention", "full_attention"
+  ],
+  "kv_cache_bytes_per_token": 13312,
+  "flops_per_token_active": 5.953e10,
+  "open_weights": true,
+  "license": "apache-2.0",
+  "notes": "ADDED 2026-12-19 from the trending sweep (HF trendingScore top 5; released 2026-12-10, 453 likes on 3 downloads at first sight, so the popularity signal is discounted entirely and the card table is the only evidence).\n\nPARAMS: params_b 29.766 = safetensors total 29,776,626,688 / 1e9. The card says '~29.6B total, including vision encoder' and separates a ~1.8B ViT-G/14 perception encoder from the language model; the 0.17B difference is card rounding, not a contradiction of either figure. DENSE - no expert/top_k/moe key under any spelling in config.json - so active_params_b = params_b and every weight must be resident. Hardware gate: passes on the active side (29.766 <= 40) and on params_b x 0.5 GiB = 14.9 <= 128, but because this is dense the user's 'dense spilling to RAM is not worth it' rule applies at face value: bf16 is ~59.5 GB. The card ships 4-bit schemes intended for 24/32 GB consumer cards (NVFP4 on Blackwell, asymmetric INT4w/INT8a elsewhere), each paired with a QAD-trained DFlash-2 drafter, and quotes 1.3% average accuracy loss for NVFP4 vs 2.0% for INT4.\n\nKV: kv_cache_bytes_per_token = 13,312, counted on the 13 GLOBAL layers only, the catalog's convention for per-token growth: 13 layers x 2 (K and V) x 2 kv heads x 128 head_dim x 2 bytes = 13,312. The 39 sliding-window layers hold a BOUNDED 2,048-token cache each, not a growing one: 39 x 2 x 2 x 128 x 2 x 2048 = 81.8 MB fixed. So a full 1M-token context costs 13,312 x 1,048,576 = ~14.0 GB of KV on top of weights, which is the reason this model is a plausible 1M-context local pick while a 52-layer full-attention dense model of the same width would need ~1 GB per 1K tokens. flops_per_token_active = 2e9 x 29.766 = 5.953e10 per SCHEMA.md.\n\nCLASS: 20-45B dense. It BEATS the catalog's class best on DeepSWE v1.1 (74.1 vs veriloop-e2 64.6), MMMU Pro (80 vs inkling-2-mini 74.9), Terminal-Bench 4.1 (34.9 vs daisyrose-27b 12.0), HLE Diamond (24.7 vs 15.2), AutomationBench-AA (65.0 vs qwen4-35b-a3b 57.9), FrontierCode-AA 2.0 (26.2 vs 16.1), AA-Briefcase Elo (1547 vs 1486), and it SETS first catalog entries on GDP.pdf, ALE v1.1, OSWorld v2.1, VideoMME v2, Omnilingual GAIA and Multiloko. It LOSES DeepSearchQA to arex-2 (93.8) and xyz-aquila-mini (89.5), both ScreenSpot pro rows to Inkling 2 Mini (76.5 vs 72.6; 87.7 vs 83.9), and AA-Omniscience to Qwen4-35B-A3B (2.0 vs -5.9). Every benchmark row is vendor_claim: the comparison columns (Glimmer 1.0 high, Inkling 2 Mini xhigh, Qwen 3.8-27B xhigh, Qwen4-35B-A3B xhigh) are Meta's own runs, and rows the card labels (AA) are quoted from Artificial Analysis, which is flagged in each row's config. The card's safety table (MBCT/HPCT/VCT) measures capability under refusal and is deliberately NOT transcribed as a capability claim."
+  ,
+  "benchmarks": [
+    {
+      "name": "DeepSWE v1.1",
+      "score": 74.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "Card benchmark table, column 'Muse Glimmer 1.5 (xhigh)', harness printed as mini_swe_agent_v2. Same row: Muse Glimmer 1.0 4.4, Inkling 2 Mini 48.2, Qwen 3.8-27B 49.1, Qwen4-35B-A3B 63.0. BEATS catalog class best 64.6 (veriloop-e2, 27.781B, card figure read +/-0.5) by 9.5, and Inkling-2-Mini's 48.2 by 25.9."
+    },
+    {
+      "name": "MMMU Pro",
+      "score": 80.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "Card table, same column. Same row: Muse Glimmer 1.0 74, Inkling 2 Mini 75, Qwen 3.8-27B 76, Qwen4-35B-A3B 76. BEATS catalog class best 74.9 (inkling-2-mini). This row and the security rows print integers only, so effective precision is +/-0.5."
+    },
+    {
+      "name": "Terminal Bench 4.1",
+      "score": 34.9,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'Terminal-Bench 4.1 (AA)': the (AA) label means the number is cited from Artificial Analysis rather than measured by Meta, so the harness is AA's and is not printed on the card. Same row: Muse Glimmer 1.0 0.5, Inkling 2 Mini 5.6, Qwen 3.8-27B 5.6, Qwen4-35B-A3B 21.2. BEATS the catalog's 12.0 (daisyrose-27b, also AA-sourced). NOTE the catalog separately holds Nanbeige4.3-33B's 23.8 on this test under a mini-swe-agent harness label - different harness, not comparable row-for-row."
+    },
+    {
+      "name": "HLE Diamond (AA)",
+      "score": 24.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'HLE Diamond (AA)', AA-sourced. Same row: Muse Glimmer 1.0 9.1, Inkling 2 Mini 15.2, Qwen 3.8-27B 15.3, Qwen4-35B-A3B 11.1. BEATS the catalog class best 15.2 (inkling-2-mini, row name 'HLE-Diamond' - same test)."
+    },
+    {
+      "name": "GDP.pdf (AA)",
+      "score": 26.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'GDP.pdf (AA)', AA-sourced. Same row: Muse Glimmer 1.0 10.0, Inkling 2 Mini 16.8, Qwen 3.8-27B 16.4, Qwen4-35B-A3B 15.6. FIRST catalog entry for this test, so it SETS the class best rather than beating one."
+    },
+    {
+      "name": "AutomationBench (AA)",
+      "score": 65.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'AutomationBench (AA)', AA-sourced. Same row: Muse Glimmer 1.0 6.8, Inkling 2 Mini 41.8, Qwen 3.8-27B 48.2, Qwen4-35B-A3B 57.9. BEATS the catalog's AutomationBench-AA 57.9 (qwen4-35b-a3b) by 7.1. The catalog also holds Nanbeige4.3-33B 54.2 under the plain 'Automation Bench' label - v1.0.6 per its footnote, a different variant, not merged into this row."
+    },
+    {
+      "name": "AA-Briefcase v1.1 (Elo)",
+      "score": 1547.0,
+      "scale": 2000.0,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'AA-Briefcase v1.1 (AA) (Elo)', AA-sourced. Elo scale, not a percentage: do not average with the percent rows. Same row: Muse Glimmer 1.0 480, Inkling 2 Mini 1263, Qwen 3.8-27B 1391, Qwen4-35B-A3B 1485. BEATS the catalog's only other row on this exact test, qwen4-35b-a3b 1486, by 61 Elo."
+    },
+    {
+      "name": "Agent's Last Exam (ALE v1.1): pass rate",
+      "score": 39.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "Card table, same column. Same row: Muse Glimmer 1.0 13.2, Inkling 2 Mini 20.7, Qwen 3.8-27B 24.8, Qwen4-35B-A3B 28.9. FIRST catalog entry for ALE v1.1."
+    },
+    {
+      "name": "OSWorld v2.1",
+      "score": 32.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "Card table, multimodal section. Same row: Muse Glimmer 1.0 1.9, Inkling 2 Mini 10.0, Qwen 3.8-27B 22.4, Qwen4-35B-A3B 17.2. FIRST catalog entry for OSWorld v2.1; the catalog's 84.3 on qwen3-8-27b is OSWorld-VERIFIED, a different version, not comparable."
+    },
+    {
+      "name": "VideoMME v2",
+      "score": 66.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "Card table. Same row: Muse Glimmer 1.0 52.3, Inkling 2 Mini 56.6, Qwen 3.8-27B 61.1, Qwen4-35B-A3B 62.8. FIRST catalog entry for VideoMME v2."
+    },
+    {
+      "name": "Omnilingual GAIA: en",
+      "score": 84.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "Card table, multilingual section. Same row: Muse Glimmer 1.0 73.2, Inkling 2 Mini 72.2, Qwen 3.8-27B 72.2, Qwen4-35B-A3B 78.3. FIRST catalog entry. The card's companion row 'Omnilingual GAIA: non-en' is 73.0 and is not recorded separately."
+    },
+    {
+      "name": "Multiloko (with search): avg EM",
+      "score": 74.9,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "Card table. Same row: Muse Glimmer 1.0 58.9, Inkling 2 Mini 73.1, Qwen 3.8-27B 60.7, Qwen4-35B-A3B 46.3. The card's sibling row 'gap EM' runs the other direction (lower is better) and reads 46.4 here vs Inkling 2 Mini 49.2 - a LOSS on that metric, recorded in notes only because its scale direction differs from this row's."
+    },
+    {
+      "name": "FrontierCode-AA 2.0",
+      "score": 26.2,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "Card table, AA-sourced. Same row: Muse Glimmer 1.0 1.3, Inkling 2 Mini 15.1, Qwen 3.8-27B 14.9, Qwen4-35B-A3B 16.1. The catalog holds 16.1 for qwen4-35b-a3b on this exact test, so the upset is 10.1 points."
+    },
+    {
+      "name": "AA Index (v5.0.2)",
+      "score": 34.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "Card table, 'Artificial Analysis Intelligence Index (v5.0.2)'. Same row: Muse Glimmer 1.0 6, Inkling 2 Mini 20, Qwen 3.8-27B 20, Qwen4-35B-A3B 25. The catalog's nearest row is 'AA Index (v5.0)' 20.1 (inkling-2-mini) - a DIFFERENT AA index version, so treat the gap as directional only."
+    },
+    {
+      "name": "MLCR (AA)",
+      "score": 23.3,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "Card table, AA-sourced. Same row: Muse Glimmer 1.0 '-', Inkling 2 Mini '-', Qwen 3.8-27B 22.8, Qwen4-35B-A3B 5.6. Edges Qwen 3.8-27B by 0.5, which is noise, and is a first catalog entry for the class on this test."
+    },
+    {
+      "name": "DeepSearchQA",
+      "score": 90.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "LOSS against the class, not against its own table: the card shows it best of five (Glimmer 1.0 85.3, Inkling 2 Mini 87.2, Qwen 3.8-27B 85.2, Qwen4-35B-A3B 88.6), but the catalog class best is 93.8 (arex-2, 27.357B) with xyz-aquila-mini at 89.5."
+    },
+    {
+      "name": "Screenspot pro (Original)",
+      "score": 72.6,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "LOSS. Card table: Inkling 2 Mini is bolded at 76.5 against this model's 72.6; Qwen 3.8-27B 60.2, Qwen4-35B-A3B 70.0. The card's second row, 'Screenspot pro (With Python)', is 83.9 vs Inkling 2 Mini 87.7 - a second loss on the same family, not recorded separately."
+    },
+    {
+      "name": "AA-Omniscience v1.1 (AA)",
+      "score": -5.9,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "meta-muse-glimmer-1-5-30b-model-card",
+      "vendor_claim": true,
+      "config": "LOSS. Card table, AA-sourced, and the only row in the table where Qwen4-35B-A3B is bolded (2.0). Same row: Muse Glimmer 1.0 -32.0, Inkling 2 Mini -9.0, Qwen 3.8-27B -6.0. The index permits negative values (penalty for confident wrong answers), so the value is recorded as printed rather than clamped."
+    }
+  ]
+}
