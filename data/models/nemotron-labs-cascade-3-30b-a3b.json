@@ -1,0 +1,155 @@
+{
+  "id": "nemotron-labs-cascade-3-30b-a3b",
+  "type": "model",
+  "name": "Nemotron-Labs Cascade-3-30B-A3B",
+  "family": "nemotron",
+  "vendor": "nvidia",
+  "release_year": 2026,
+  "release_date": "2026-12-18",
+  "architecture": "hybrid-attention-ssm",
+  "task": "text-generation",
+  "params_b": 31.578,
+  "active_params_b": 3.0,
+  "num_experts": 128,
+  "experts_per_token": 6,
+  "shared_expert": true,
+  "hidden_size": 2688,
+  "num_layers": 52,
+  "num_kv_heads": 2,
+  "head_dim": 128,
+  "gqa_ratio": 16.0,
+  "max_position_embeddings": 1048576,
+  "context_scaling": "Native 1,048,576 per config.json max_position_embeddings and the card's 'Model configuration context limit 1,048,576 tokens'. No YaRN/NTK factor printed anywhere; rope_theta is 10000 with partial_rotary_factor 1.0, i.e. plain RoPE on the six attention layers.",
+  "context_scaling_method": "native",
+  "activation": "silu",
+  "attention_variant": "NemotronH hybrid: 52 layers on a 'MEMEM*EMEMEM*EMEMEM*EMEMEM*EMEMEM*EMEMEMEM*EMEMEMEME' pattern - 23 Mamba-2 (M), 23 MoE FFN (E) and only 6 full-attention layers (*, indices 5/12/19/26/33/42) with 32 Q / 2 KV heads at head_dim 128 (GQA 16:1). SSM state is 128 wide over 64 heads, mamba_ssm_dtype float32, chunk 128, conv kernel 4. MoE: 128 routed experts, 6 per token, 1 shared expert, moe_intermediate_size 1856 and shared 3712, routed_scaling_factor 2.5, sigmoid router with load-balancing bias, n_groups 8 / topk_group 1. MLP activation relu2.",
+  "layer_types": [
+    "ssm", "moe", "ssm", "moe", "ssm", "full_attention",
+    "moe", "ssm", "moe", "ssm", "moe", "ssm", "full_attention",
+    "moe", "ssm", "moe", "ssm", "moe", "ssm", "full_attention",
+    "moe", "ssm", "moe", "ssm", "moe", "ssm", "full_attention",
+    "moe", "ssm", "moe", "ssm", "moe", "ssm", "full_attention",
+    "moe", "ssm", "moe", "ssm", "moe", "ssm", "moe", "ssm", "full_attention",
+    "moe", "ssm", "moe", "ssm", "moe", "ssm", "moe", "ssm", "moe"
+  ],
+  "attention_layer_indices": [5, 12, 19, 26, 33, 42],
+  "kv_cache_bytes_per_token": 6144,
+  "flops_per_token_active": 6000000000.0,
+  "open_weights": true,
+  "license": "openmdw-1.1",
+  "notes": "ADDED 2026-12-20 from the trending sweep (trendingScore 263, rank 4 of 50; created 2026-12-18). Not a repack and not a derivative of anything already catalogued: it is NVIDIA's own post-trained release, built on NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16, which is NOT a catalog record (the catalog holds only `openthai2-0-legal-thaillm-nemotron-3-nano-30b-a3b`, a Thai-legal finetune of the same base), so tools/mk_finetune_record.py correctly refused to generate it and the record was written by hand to schema. No base_model/derivative_kind is set for the same reason - the base is not a catalog id and inventing one would be worse than leaving the lineage in this note.\n\nPARAMS: params_b 31.578 = safetensors total 31,577,937,344 / 1e9, which matches the card's own '31,577,937,344 (approximately 30B; checkpoint index metadata)'. active_params_b 3.0 is the card's designation ('Activated parameters: Approximately 3B (model designation)'), NOT a tensor-count derivation: 6 of 128 routed experts per token at moe_intermediate_size 1856 plus one 3712-wide shared expert plus the 6 attention and 23 Mamba-2 layers. It is recorded at the card's own 3.0 rather than re-derived because the shared-expert and Mamba widths make a naive 6/128 fraction wrong in the other direction.\n\nKV - the reason this model is interesting on this hardware: only the SIX full-attention layers grow a per-token cache. kv_cache_bytes_per_token = 6 x 2 (K,V) x 2 kv heads x 128 head_dim x 2 bytes (bf16) = 6,144. The 23 Mamba-2 layers hold a fixed 128-wide SSM state and the 23 MoE layers hold nothing, so a 1M-token context costs 6,144 x 1,048,576 = ~6.0 GiB of KV rather than the ~1 GB per 1K tokens a 52-layer GQA model of this width would need. That is 16x cheaper per token than a same-width full-attention stack and is the single strongest reason to track it here.\n\nHARDWARE GATE: passes both halves. active_params_b 3.0 <= 40, and params_b x 0.5 GiB = 15.8 <= 128. But this is a 31.6B MoE, i.e. ~63 GB at bf16 - it does NOT fit the user's local box resident, and the whole point of the shape is expert offload/partial residency with the 6 attention layers and Mamba states always on. flops_per_token_active is 2e9 x 3.0 = 6.0e9 per SCHEMA.md, computed from the card's designated active count, so it is an approximation of the same order as that designation.\n\nWHAT IT WINS: NL2Repo 55.6 against the catalog's 20-45B class best 53.0 (nanbeige4-3-33b, 33.1B dense) and against the 55-200B class best 51.7 (qwen4-35b-a3b) - an upset across BOTH bands, +2.6 and +3.9. AIME26 93.8 against the 20-45B class best 63.3 (opod-qwen3-omni-30b-a3b) and a first entry for the 55-200B band. CyberGym 74.5 is the first 30B-class entry on that test (the catalog's nearest lower rows are none in-band; 94.0 belongs to mimo-v2-6-pro-rl at 1000B and 80.0 to ornith-1-5-122b at 125B, so it loses to both and is recorded as such). Terminal Bench 2.1 85.3 beats every catalog entry in the 55-200B band (best 77.12, swift-qwen4-35b-a3b) but LOSES to the 20-45B best 88.8 (veriloop-e2).\n\nWHAT IT LOSES - recorded rather than omitted: DeepSWE v1.1 55.4 vs 74.1 (muse-glimmer-1-5-30b); SWE Verified 75.7 vs 86.0 (qwen3-8-27b) and it is also behind its own table's Inkling2 Mini at 79.2; SWE Multilingual 73.1 vs 77.3 (sabi-noema-1-5); GPQA-Diamond 84.8 vs 90.9 (sabi-noema-1-5); HLE (no tool) 15.4 vs 25.6 (ornith-1-5-35b-a3b) and the WORST row on its own card; LiveCodeBench v6 84.2 vs 90.3 (qwen3-8-27b); BrowseComp 70.5 vs 84.0 (arex-2). It also prints a 0.0 on Terminal Bench 4.0 for Qwen3.6 and only 19.1 for itself there, so the 4.x terminal family is a weak spot, not a strength.\n\nHARNESS CAVEAT that applies to every comparator above: the card prints 'A dash indicates that a score is unavailable or omitted from their official report', so the five competitor columns are CITED from each model's own report and were not re-run by NVIDIA. NVIDIA prints its own harness - mini-swe-agent 2.1.0 for SWE, mini-swe-agent 2.4.6 and Claude Code 2.1.332 for terminal, temperature 1.0 / top_p 0.95 - but not the harness behind the rival columns. Treat each upset as directionally strong and not row-for-row exact. SWE Pro V2 95.3 and SWE Pro V2 (Hard) 79.2 are printed with no comparator column filled for V2 at all, so they are absolutes with no class best to beat and are recorded in this note only.",
+  "status": "verified",
+  "confidence": 0.8,
+  "updated": "2026-12-20",
+  "sources": ["hf-nvidia-nemotron-labs-cascade-3-30b-a3b"],
+  "benchmarks": [
+    {
+      "name": "NL2Repo",
+      "score": 55.6,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nvidia-nemotron-labs-cascade-3-30b-a3b",
+      "vendor_claim": true,
+      "config": "Card HTML table, last column 'Nemotron-Labs-Cascade-3-30B-A3B', row 'NL2Repo'. Same row: Qwen3.6 35B-A3B 29.4, Qwen3.8 27B 42.3, Qwen4 35B-A3B 51.7; Muse Glimmer-30B and Inkling2 Mini print dashes. BEATS the catalog's 20-45B class best 53.0 (nanbeige4-3-33b, dense 33.1B, evaluated with Claude Code) by 2.6, and the 55-200B class best 51.7 (qwen4-35b-a3b) by 3.9. Harness for THIS column is not printed for NL2Repo; NVIDIA prints harnesses only for the SWE and terminal families. Competitor values are cited from each model's own report."
+    },
+    {
+      "name": "AIME26",
+      "score": 93.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nvidia-nemotron-labs-cascade-3-30b-a3b",
+      "vendor_claim": true,
+      "config": "Card table, row 'AIME26'. Same row: Qwen3.6 35B-A3B 92.7, Muse Glimmer-30B 94.7, Qwen3.8 27B and Qwen4 35B-A3B dash, Inkling2 Mini dash. BEATS the catalog's 20-45B class best 63.3 (opod-qwen3-omni-30b-a3b) by a wide margin and is a FIRST entry for this model in the 55-200B band; it LOSES to Muse Glimmer-30B's 94.7 on its own card. No harness or sampling printed for the math rows."
+    },
+    {
+      "name": "CyberGym",
+      "score": 74.5,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nvidia-nemotron-labs-cascade-3-30b-a3b",
+      "vendor_claim": true,
+      "config": "Card table, row 'CyberGym'. Same row: Qwen3.6 35B-A3B 38.5, Qwen3.8 27B 73.6, Qwen4 35B-A3B dash. FIRST catalog entry in the 20-45B class, so it sets rather than beats the class best; it LOSES to the catalog's overall rows 94.0 (mimo-v2-6-pro-rl, 1000B) and 80.0 (ornith-1-5-122b, 125B). Harness not printed."
+    },
+    {
+      "name": "Terminal Bench 2.1",
+      "score": 85.3,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nvidia-nemotron-labs-cascade-3-30b-a3b",
+      "vendor_claim": true,
+      "config": "Card row 'Terminal Bench 2.1'. Same row: Qwen3.6 35B-A3B 44.9, Qwen3.8 27B 73.0, Muse Glimmer-30B 51.7, Inkling2 Mini 71.6, Qwen4 35B-A3B 85.7 - so it is BEHIND Qwen4-35B-A3B on its own card. Against the catalog it beats the 55-200B band best 77.12 (swift-qwen4-35b-a3b) but LOSES the 20-45B class best 88.8 (veriloop-e2), a CEILING-descriptor row. Harness printed: mini-swe-agent 2.4.6 and Claude Code 2.1.332, temperature 1.0 / top_p 0.95."
+    },
+    {
+      "name": "DeepSWE v1.1",
+      "score": 55.4,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nvidia-nemotron-labs-cascade-3-30b-a3b",
+      "vendor_claim": true,
+      "config": "LOSES. Card row 'DeepSWE v1.1': Qwen3.8 27B 42.2, Inkling2 Mini 48.2, Qwen4 35B-A3B 61.8, this model 55.4. Behind Qwen4 on its own card and behind the catalog's 20-45B class best 74.1 (muse-glimmer-1-5-30b) by 18.7."
+    },
+    {
+      "name": "SWE-bench Verified",
+      "score": 75.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nvidia-nemotron-labs-cascade-3-30b-a3b",
+      "vendor_claim": true,
+      "config": "LOSES. Card labels the row 'SWE Verified'. Same row: Qwen3.6 35B-A3B 73.4, Muse Glimmer-30B 76.0, Inkling2 Mini 79.2, this model 75.7 - behind BOTH of those on its own card - and behind the catalog's 20-45B class best 86.0 (qwen3-8-27b). Harness printed: mini-swe-agent 2.1.0, temperature 1.0 / top_p 0.95."
+    },
+    {
+      "name": "SWE-bench Multilingual",
+      "score": 73.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nvidia-nemotron-labs-cascade-3-30b-a3b",
+      "vendor_claim": true,
+      "config": "LOSES. Card labels the row 'SWE Multilingual'. Same row: Qwen3.6 35B-A3B 67.2, Muse Glimmer-30B 66.9, Inkling2 Mini 73.7, this model 73.1 - it beats both Qwen and Glimmer and is fractionally behind Inkling2 Mini - and behind the catalog's 20-45B class best 77.3 (sabi-noema-1-5). Harness: mini-swe-agent 2.1.0."
+    },
+    {
+      "name": "GPQA-Diamond",
+      "score": 84.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nvidia-nemotron-labs-cascade-3-30b-a3b",
+      "vendor_claim": true,
+      "config": "LOSES. Card row 'GPQA-Diamond': Qwen3.6 35B-A3B 86.0 (bolded, i.e. NVIDIA marks it the winner of the row), Qwen3.8 27B 89.2, Muse Glimmer-30B 83.5, this model 84.8. Behind the catalog's 20-45B class best 90.9 (sabi-noema-1-5)."
+    },
+    {
+      "name": "HLE (no tool)",
+      "score": 15.4,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nvidia-nemotron-labs-cascade-3-30b-a3b",
+      "vendor_claim": true,
+      "config": "LOSES, and is the weakest row on its own card. Card row 'HLE (no tool)': Qwen3.6 35B-A3B 21.4, Qwen3.8 27B 30.0, Muse Glimmer-30B 22.0, this model 15.4. Behind the catalog's 20-45B class best 25.6 (ornith-1-5-35b-a3b)."
+    },
+    {
+      "name": "Terminal Bench 4.1",
+      "score": 18.5,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nvidia-nemotron-labs-cascade-3-30b-a3b",
+      "vendor_claim": true,
+      "config": "Card row 'Terminal Bench 4.1': Qwen3.6 35B-A3B 0, Qwen4 35B-A3B 21.2, this model 18.5; the other columns print dashes. Behind Qwen4 on its own card. On the catalog the comparable in-band row is the AA-sourced 'Terminal Bench 4.1' 34.9 (muse-glimmer-1-5-30b, AA harness) - a DIFFERENT harness from this mini-swe-agent run, so it is a loss directionally, not row-for-row."
+    },
+    {
+      "name": "BrowseComp",
+      "score": 70.5,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nvidia-nemotron-labs-cascade-3-30b-a3b",
+      "vendor_claim": true,
+      "config": "LOSES. Card row 'BrowseComp': Qwen3.6 35B-A3B 66.0, Qwen3.8 27B 70.5 (tied), this model 70.5. Behind the catalog's 20-45B class best 84.0 (arex-2) and the 55-200B best 82.5 (arex-base)."
+    },
+    {
+      "name": "Tau3",
+      "score": 72.9,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-nvidia-nemotron-labs-cascade-3-30b-a3b",
+      "vendor_claim": true,
+      "config": "Card row 'Tau3' (NVIDIA does not print a variant - banking/retail/airline - so this is NOT merged with the catalog's 'Tau3-Bench' rows). Same row: Qwen3.6 35B-A3B 67.2, Qwen3.8 27B 75.5, this model 72.9 - behind Qwen3.8 on its own card. First entry under this exact label; treat the catalog's Tau3-Bench 67.37 (maxwell-v1-flash) as a possibly different variant and do not rank the two together."
+    }
+  ]
+}
