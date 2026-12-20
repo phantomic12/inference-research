@@ -1,0 +1,183 @@
+{
+  "id": "mistral-5-nano-nemochonk-95b-preview",
+  "type": "model",
+  "name": "Mistral 5 Nano - NemoChonk 95B (Preview)",
+  "family": "mistral-5",
+  "vendor": "mistralai",
+  "release_year": 2026,
+  "release_date": "2026-12-16",
+  "architecture": "moe",
+  "task": "vision-language",
+  "params_b": 95.2,
+  "active_params_b": 6.7,
+  "num_experts": null,
+  "experts_per_token": null,
+  "shared_expert": null,
+  "hidden_size": null,
+  "num_layers": null,
+  "num_kv_heads": null,
+  "head_dim": null,
+  "gqa_ratio": null,
+  "max_position_embeddings": 1048576,
+  "context_scaling": "1M tokens per the card's specification table ('Context window 1M tokens') and the card's serve line --max-model-len 1048576. No YaRN/NTK factor printed and no config.json readable (gated), so whether that 1M is native training or a scaling factor is UNVERIFIED.",
+  "context_scaling_method": "unknown",
+  "activation": null,
+  "attention_variant": "NOT DERIVED - the repo is gated. /api/models?blobs=true, /raw/main/config.json and /raw/main/params.json all return 401 Unauthorized to an unauthenticated client (retried after 60s, same 401), so no layer pattern, expert count, KV geometry or head configuration could be read off a config. What the card does say, in prose and therefore vendor-stated only: mixture-of-experts, 95.2B total / 6.7B active, MXFP4 precision, 'sparse-MQA FlashMLA kernels', ~262k vocabulary, 3-token MTP speculative decoding, and a Mistral-maintained vLLM fork as the reference runtime. kv_cache_bytes_per_token is null on purpose rather than guessed: sparse-MQA plus an unread config means any per-token figure here would be invented.",
+  "kv_cache_bytes_per_token": null,
+  "flops_per_token_active": 13400000000.0,
+  "open_weights": true,
+  "license": "other (mistral-5-ecosystem-open-weight-license)",
+  "notes": "ADDED 2026-12-20 from the trending sweep (trendingScore 1655, rank 1 of 50, 1830 likes, created 2026-12-16). Weights are public on the Hub under a named-but-not-OSI licence (license:other + license_name 'mistral-5-ecosystem-open-weight-license' + an in-repo LICENSE.md), which is why it qualifies at all - but the repo answers 401 to every unauthenticated metadata and raw-file request, so this record is card-only. No config.json, no safetensors index, no siblings list: every structural number below is quoted from card prose and is vendor-stated, not measured. tools/mk_finetune_record.py could not be used (it 401s on the API and there is no catalogued base anyway), so the record was written by hand to schema.\n\nPARAMS: params_b 95.2 and active_params_b 6.7 are the card's own specification-table figures ('Total parameters 95.2B', 'Active parameters 6.7B'), not a tensor count. num_experts / experts_per_token are left null because the card never prints them and the config is unreadable - this is the one number this catalog would most want and does not have. flops_per_token_active = 2e9 x 6.7 = 1.34e10 per SCHEMA.md, from the card's designated active count.\n\nHARDWARE GATE: passes both halves on paper - active 6.7 <= 40, and 95.2 x 0.5 GiB = 47.6 <= 128. But the card states the serve target as '1x H100 or 1x H200 (FP8)' and 'MXFP4' precision, i.e. a ~48 GB MXFP4 checkpoint on one 80 GB card, and the recommended runtime is a custom vLLM fork compiled for SM100/SM90 sparse-MQA FlashMLA kernels. On the user's hardware this is an expert-offload candidate at best and needs that fork; llama.cpp support is not claimed by the card.\n\nCLASS: 55-200B MoE on the hardware axis (95.2B total, 6.7B active), which is exactly the shape the user wants - big resident capacity, small per-token compute. It is the ONLY sub-100B-active open-weight model in the catalog that publishes AA Cyber Index rows.\n\nWHAT IT WINS (all Artificial Analysis series, all vendor-published, all against competitor columns AA ran or the maker reported): AutomationBench-AA 70.2 against the catalog's 55-200B class best 61.0 (ling-3-2-air, 127.9B) - +9.2, and against the 20-45B 'AutomationBench (AA)' 65.0 (muse-glimmer) as well. FrontierCode 2.0-AA 28.2 against 'FrontierCode-AA 2.0' 26.2 (muse-glimmer-1-5-30b) - +2.0, but NOTE the catalog row spells it 'FrontierCode-AA 2.0' and the card spells it 'FrontierCode 2.0-AA'; same test, word order shuffled, treat the delta as directional. Cyber Index v1 rows CWE-Bench-AA 68.3, DeepsecBench-AA 41.6 and CyberGym-E2E-AA 83.2 are ALL FIRST catalog entries - nothing to beat, so they set the class best rather than upsetting it. Terminal-Bench 4.1 32.8 is the best catalog number in the 55-200B band by 32.5 points (previous best 0.3). CritPt v2 Hard 40.0 is the best catalog number on any CritPt label (previous 23.4, kimi-k3), though those are different labels and not merged. HLE-Diamond 24.6 beats the catalog's 15.2 (inkling-2-mini).\n\nWHAT IT LOSES - and the card itself prints most of these: GDP.pdf 23.6 vs 25.2 for Inkling 2 Small on its OWN table and against the catalog's 26.8 (muse-glimmer) - a loss on both. AA-Omniscience v1.1 Accuracy 19.7 vs 33.8 for Inkling 2 Small on its own table. HLE-Diamond 24.6 vs 28.7 for Inkling 2 Small on its own table. Coding Agent Index total 31.1 vs 36.8 for GLM-5.3-Flash (a 320B/18B model AA ran in the same Mistral Vibe harness), with Terminal-Bench 4.1 25.8 vs 34.3 and SWE-Atlas-QnA-AA 48.4 vs 57.3 - so under Mistral's own harness it is beaten on two of three coding-agent rows by a model 3.4x its size. AA-Briefcase v1.1 54.6 is a PERCENTAGE and must not be compared with the catalog's Elo-scale 'AA-Briefcase v1.1 (Elo)' 1547 rows.\n\nCONTESTED NUMBER ON ITS OWN CARD: Mistral prints Terminal-Bench 4.1 TWICE for this model - 32.8 in the AA Intelligence Index v5.0.2 table and 25.8 in the AA Coding Agent Index v2.1 table (Mistral Vibe harness). Both are recorded here under distinct benchmark names rather than picking one; the 7.0-point spread is the harness, not a typo, and anyone quoting 'its Terminal-Bench 4.1 score' without saying which table is quoting half the story.\n\nNO DECISION-INDEX ENTRY: this is a generative vision-language model, not a per-option decision model, so it is ranked in the worth-running view and not in docs/33-decision-models.md. The JEVDI board was re-fetched on 2026-12-20 and is unchanged (generated_utc 2026-12-12T11:17:10Z, sha256 9bf45950...62bed0, 5,196,344 bytes, 383 models), so no decision rows were added this run.",
+  "status": "verified",
+  "confidence": 0.65,
+  "updated": "2026-12-20",
+  "sources": [
+    "hf-mistralai-mistral-5-nano-nemochonk-95b-preview"
+  ],
+  "benchmarks": [
+    {
+      "name": "AutomationBench-AA",
+      "score": 70.2,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mistralai-mistral-5-nano-nemochonk-95b-preview",
+      "vendor_claim": true,
+      "config": "Card table 'Artificial Analysis Intelligence Index v5.0.2', column 'Mistral 5 Nano Preview (Max) 95.2B total, 6.7B active', row 'AutomationBench-AA' (bolded on the card). Same row: Inkling 2 Small 45.6, Qwen4 35B A3B (xhigh) 57.9, Qwen3.8-Flash-Next 55.9. BEATS the catalog's 55-200B class best 61.0 (ling-3-2-air, 127.9B) by 9.2 and the 20-45B row 65.0 (muse-glimmer, under the label 'AutomationBench (AA)') by 5.2. Harness is AA's; the card does not restate it, and these are AA-run numbers on both sides, which makes this the cleanest comparison in the record."
+    },
+    {
+      "name": "Terminal-Bench 4.1 (AA Intelligence Index v5.0.2)",
+      "score": 32.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mistralai-mistral-5-nano-nemochonk-95b-preview",
+      "vendor_claim": true,
+      "config": "Card table 'Artificial Analysis Intelligence Index v5.0.2', row 'Terminal-Bench 4.1' (bolded). Same row: Inkling 2 Small 13.6, Qwen4 35B A3B (xhigh) 21.2, Qwen3.8-Flash-Next 24.2. Beats the catalog's 55-200B band best 0.3 (nemotron-3-5-super-vl-120b-a12b) by 32.5. Name carries the table because the card prints a SECOND, lower Terminal-Bench 4.1 for the same model under the Coding Agent Index table - see the separate row - and merging them would be dishonest. AA harness, not restated on the card."
+    },
+    {
+      "name": "Terminal-Bench 4.1 (AA Coding Agent Index v2.1, Mistral Vibe)",
+      "score": 25.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mistralai-mistral-5-nano-nemochonk-95b-preview",
+      "vendor_claim": true,
+      "config": "The SAME test as the row above, measured by Mistral in its own Vibe harness: card table 'Artificial Analysis Coding Agent Index v2.1', row 'Terminal-Bench 4.1'. Same row: GLM-5.3-Flash (Max, 320B/18B) 34.3 - i.e. this model LOSES that row by 8.5 to a model 3.4x its size - and the Inkling/Qwen columns print dashes. Recorded separately from the 32.8 AA-run figure so the 7.0-point harness spread stays visible instead of being averaged away."
+    },
+    {
+      "name": "CyberGym-E2E-AA",
+      "score": 83.2,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mistralai-mistral-5-nano-nemochonk-95b-preview",
+      "vendor_claim": true,
+      "config": "Card table 'Artificial Analysis Cyber Index v1' (marked Preliminary), row 'CyberGym-E2E-AA' (bolded). Same row: GLM-5.3-Flash (Max, 320B/18B) 74.0; Inkling 2 Small, Qwen4 35B A3B and Qwen3.8-Flash-Next print dashes ('AA has not yet published Cyber Index scores'). FIRST catalog entry for this test, so it sets the class best rather than upsetting one. NOT merged with the catalog's plain 'CyberGym' rows (94.0 mimo-v2-6-pro-rl, 80.0 ornith-1-5-122b) - different benchmark, no -E2E-AA suffix there."
+    },
+    {
+      "name": "CWE-Bench-AA",
+      "score": 68.3,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mistralai-mistral-5-nano-nemochonk-95b-preview",
+      "vendor_claim": true,
+      "config": "Card table 'AA Cyber Index v1' (Preliminary), row 'CWE-Bench-AA' (bolded). Only comparator printed is GLM-5.3-Flash 55.8; the 594B Inkling 2 Small and both Qwen columns are dashes. FIRST catalog entry on this test."
+    },
+    {
+      "name": "DeepsecBench-AA (F2)",
+      "score": 41.6,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mistralai-mistral-5-nano-nemochonk-95b-preview",
+      "vendor_claim": true,
+      "config": "Card table 'AA Cyber Index v1' (Preliminary), row 'DeepsecBench-AA (F2)' (bolded). Only comparator printed is GLM-5.3-Flash 19.9 - this model is roughly double it. FIRST catalog entry on this test. F2 score, i.e. a precision/recall harmonic mean on scanner-finding triage, not accuracy."
+    },
+    {
+      "name": "FrontierCode 2.0-AA",
+      "score": 28.2,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mistralai-mistral-5-nano-nemochonk-95b-preview",
+      "vendor_claim": true,
+      "config": "Card table 'AA Intelligence Index v5.0.2', row 'FrontierCode 2.0-AA' (bolded). Same row: Inkling 2 Small 25.4, Qwen3.8-Flash-Next 27.1, Qwen4 35B A3B 16.1. Beats the catalog's 26.2 (muse-glimmer-1-5-30b) by 2.0 - but the catalog row is spelled 'FrontierCode-AA 2.0', so this is the same test with the words reordered and the 2.0-point gap is inside plausible harness noise. Second, lower number under the Coding Agent Index table: 24.7, not merged."
+    },
+    {
+      "name": "CritPt v2 Hard",
+      "score": 40.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mistralai-mistral-5-nano-nemochonk-95b-preview",
+      "vendor_claim": true,
+      "config": "Card table 'AA Intelligence Index v5.0.2', row 'CritPt v2 Hard' (bolded). Same row: Inkling 2 Small 35.0, Qwen3.8-Flash-Next 24.5, Qwen4 35B A3B 13.5. The catalog's best on any CritPt label is 23.4 (kimi-k3); NOT merged because the catalog row is plain 'CritPt' and this is 'v2 Hard', a different version and difficulty slice."
+    },
+    {
+      "name": "HLE-Diamond",
+      "score": 24.6,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mistralai-mistral-5-nano-nemochonk-95b-preview",
+      "vendor_claim": true,
+      "config": "Card table 'AA Intelligence Index v5.0.2', row 'HLE-Diamond'. NOT bolded: Inkling 2 Small 28.7 is the bolded winner of this row, so the model loses to a 594B model by 4.1 on its own card. It does beat the catalog's 15.2 (inkling-2-mini, 26.4B, under the 'HLE-Diamond' label)."
+    },
+    {
+      "name": "AA-Omniscience v1.1 Non-hallucination",
+      "score": 82.4,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mistralai-mistral-5-nano-nemochonk-95b-preview",
+      "vendor_claim": true,
+      "config": "Card table 'AA Intelligence Index v5.0.2', row 'AA-Omniscience v1.1 Non-hallucination' (bolded). Same row: Inkling 2 Small 73.3, Qwen4 35B A3B 79.6, Qwen3.8-Flash-Next 53.2. FIRST catalog entry under this exact v1.1 label; the catalog's other Omniscience rows are v1.0-era or differently-labelled and are not merged."
+    },
+    {
+      "name": "AA-Omniscience v1.1 Accuracy",
+      "score": 19.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mistralai-mistral-5-nano-nemochonk-95b-preview",
+      "vendor_claim": true,
+      "config": "LOSES on its own card: card row 'AA-Omniscience v1.1 Accuracy' bolds Inkling 2 Small 33.8 against this model's 19.7 - a 14.1-point deficit to a model 6x its size, and the pairing with the 82.4 non-hallucination score above says the model abstains rather than guesses. Same row: Qwen4 35B A3B 18.9, Qwen3.8-Flash-Next 23.5. Relates to the catalog's 'AA-Omniscience v1.1 (AA)' -5.9 (muse-glimmer) only directionally: that is the penalty-weighted index, this is raw accuracy."
+    },
+    {
+      "name": "GDP.pdf",
+      "score": 23.6,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mistralai-mistral-5-nano-nemochonk-95b-preview",
+      "vendor_claim": true,
+      "config": "LOSES twice: card row 'GDP.pdf' bolds Inkling 2 Small 25.2 against this model's 23.6, and the catalog's 'GDP.pdf (AA)' best is 26.8 (muse-glimmer-1-5-30b). Same row: Qwen4 35B A3B 15.6, Qwen3.8-Flash-Next 15.6. Not merged with the catalog's many GDPval / GDPval-AA rows, which are different tests on different scales."
+    },
+    {
+      "name": "AA Intelligence Index v5.0.2 (total)",
+      "score": 35.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mistralai-mistral-5-nano-nemochonk-95b-preview",
+      "vendor_claim": true,
+      "config": "Card table 'Artificial Analysis Intelligence Index v5.0.2', bracketed total row (bolded). Same row: Inkling 2 Small 30.7 (594B/17B), Qwen3.8-Flash-Next 28.2, Qwen4 35B A3B (xhigh) 24.7. Against the catalog: beats the same-version 'AA Index (v5.0.2)' 34.0 (muse-glimmer-1-5-30b) by 1.7, and beats the 55-200B 'AA Intelligence Index v5.0.1' 23.0 (ling-3-2-air) - but v5.0.1 vs v5.0.2 is a DIFFERENT index version, so only the 34.0 comparison is same-version. The card's footnote says the indexed models' parameter counts are as each maker reports them."
+    },
+    {
+      "name": "AA-Briefcase v1.1 (percent)",
+      "score": 54.6,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mistralai-mistral-5-nano-nemochonk-95b-preview",
+      "vendor_claim": true,
+      "config": "Card table 'AA Intelligence Index v5.0.2', row 'AA-Briefcase v1.1' (bolded), a PERCENTAGE. Same row: Inkling 2 Small 51.4, Qwen3.8-Flash-Next 53.2, Qwen4 35B A3B 49.4. NOT comparable with the catalog's 'AA-Briefcase v1.1 (Elo)' rows (muse-glimmer 1547, qwen4-35b-a3b 1486) - Elo scale, recorded separately by both parties and never averaged with this."
+    },
+    {
+      "name": "Terminal-Bench-Science 0.1",
+      "score": 18.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mistralai-mistral-5-nano-nemochonk-95b-preview",
+      "vendor_claim": true,
+      "config": "Card table 'AA Intelligence Index v5.0.2', row 'Terminal-Bench-Science 0.1' (bolded). Same row: Inkling 2 Small 5.7, Qwen3.8-Flash-Next 7.1, Qwen4 35B A3B 5.2 - roughly triple the next best. FIRST catalog entry on this test."
+    },
+    {
+      "name": "AA Coding Agent Index v2.1 (total)",
+      "score": 31.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "hf-mistralai-mistral-5-nano-nemochonk-95b-preview",
+      "vendor_claim": true,
+      "config": "LOSES. Card table 'AA Coding Agent Index v2.1': equal-weight average of Terminal-Bench 4.1, SWE-Atlas-QnA-AA and FrontierCode 2.0, both models run by AA in the SAME Mistral Vibe harness. GLM-5.3-Flash (Max, 320B total / 18B active) 36.8 vs this model 31.1. Component rows: Terminal-Bench 4.1 25.8 vs 34.3, SWE-Atlas-QnA-AA 48.4 vs 57.3, FrontierCode 2.0 19.2 vs 18.8 - so it wins one of three components and loses the index. FIRST catalog entry for the composite."
+    }
+  ]
+}
