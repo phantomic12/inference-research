@@ -1,0 +1,316 @@
+{
+  "id": "matilda-quokka-1-40b",
+  "type": "model",
+  "name": "Matilda Quokka 1",
+  "family": "quokka",
+  "vendor": "Maincode",
+  "release_year": 2026,
+  "release_date": "2026-12-14",
+  "architecture": "dense",
+  "task": "vision-language",
+  "params_b": 39.984,
+  "active_params_b": 39.984,
+  "num_experts": null,
+  "experts_per_token": null,
+  "shared_expert": null,
+  "hidden_size": 5120,
+  "num_layers": 96,
+  "num_kv_heads": 4,
+  "head_dim": 256,
+  "gqa_ratio": 6.0,
+  "max_position_embeddings": 262144,
+  "context_scaling": "Native 262,144 per config.json max_position_embeddings and the card's 'Context Length 262,144 tokens'. No YaRN/NTK factor printed; rope_parameters carry mrope_interleaved with mrope_section [11,11,10], partial_rotary_factor 0.25 and rope_theta 10,000,000, i.e. the Qwen3.5-family M-RoPE stack inherited from the donor layers. Card caveat: 'the configuration accepts 262,144 positions, but our evaluations stayed within prompts plus 64,000 output tokens. We have not measured quality at the full configured length.'",
+  "context_scaling_method": "mrope",
+  "activation": "silu",
+  "attention_variant": "Retrofit dense transformer, 96 layers on a Gated DeltaNet / Gated Attention hybrid: 24 full-attention layers every 4th layer (indices 3,7,...,95) with 24 Q / 4 KV heads at head_dim 256 (GQA 6:1), the other 72 layers linear attention (linear_num_key_heads 16, linear_num_value_heads 48, linear_key_head_dim 128, linear_value_head_dim 128, linear_conv_kernel_dim 4, mamba_ssm_dtype float32). A new 'Relay' layer joins the front layers of one pretrained Qwen 27B model to the rear layers of a second; the Quokka image tower (0.46B, 27-layer ViT, 16x16 patches, 2x2 patch merge) is the front donor's vision encoder kept unchanged. Not a stock architecture: needs trust_remote_code=True and a support package for vLLM/SGLang/llama.cpp.",
+  "layer_types": [
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention",
+    "linear_attention", "linear_attention", "linear_attention", "full_attention"
+  ],
+  "attention_layer_indices": [3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 43, 47, 51, 55, 59, 63, 67, 71, 75, 79, 83, 87, 91, 95],
+  "kv_cache_bytes_per_token": 98304,
+  "flops_per_token_active": 79968000000.0,
+  "open_weights": true,
+  "license": "apache-2.0",
+  "notes": "ADDED 2026-12-22 from the trending sweep (trendingScore 126, rank 46 of 50; created 2026-12-14, 3,039 downloads, 450 likes). Written by hand to schema: tools/mk_finetune_record.py refuses it because the card names no single base repo - it is a RETROFIT of two unnamed 'Qwen open weights 27B models', the front layers of one plus the rear layers of the other joined by a new Relay layer, so base_model is left null rather than inventing Qwen/Qwen3.8-27B as the sole parent. Lineage is in this note instead.\n\nPARAMS: params_b 39.984 = HF safetensors total 39,984,245,744 / 1e9 (BF16 39,958,026,224 + F32 26,219,520). The card states 39.10B language model + 0.46B image tower = 39.56B, so the tensor count runs 0.42B above the card's own sum; the gap is the MTP prediction head added 2026-12-21 (mtp_num_hidden_layers 1, prediction_head.safetensors) and the Relay layer, neither of which the card's 39.10B line item includes. DENSE - no expert/top_k/moe key under any spelling in config.json - so active_params_b = params_b.\n\nKV - only the 24 full-attention layers carry a per-token cache: 24 x 2 (K,V) x 4 kv heads x 256 head_dim x 2 bytes (bf16) = 98,304 bytes/token. The 72 Gated DeltaNet layers hold a fixed-width recurrent state (linear_num_key_heads 16, linear_num_value_heads 48, head dim 128, conv kernel 4) that does not grow with context, so a 262,144-token prompt costs ~24.6 GiB of KV rather than the ~100 GiB a 96-layer GQA stack of this width would need. That 4:1 hybrid is the reason the record is worth having on this hardware.\n\nHARDWARE GATE: passes both halves on paper - active 39.984 <= 40 (at the ceiling, not comfortably under it), and params_b x 0.5 GiB = 20.0 <= 128. But this is a DENSE 40B, i.e. ~80 GB in bf16 and ~24 GB at Q4_K_M, and the card itself says the 96-layer stack 'costs about 1.48 times the compute per token of a 27B model'. On the user's box that means a dense model that spills to RAM, which the catalog's own filter treats as not worth it - recorded because it wins its class, flagged because the shape is wrong for this rig.\n\nWHAT IT WINS (all rows from the card's single 24-benchmark table, one harness for all thirteen models: same prompts, temperature 1.0, top_p 0.95, top_k 20, thinking on, up to 64,000 output tokens, strict boxed-answer extraction, no LLM judge; vendor-published): HMMT 2025 98.3 against the catalog's 20-45B class best 71.4 (qwen3-30b-a3b-thinking-2507) and against its own table's Qwen3.8-27B 89.6 / Qwen3.6-27B 89.2; MMLU-Pro 86.8 against class best 85.46 (maxwell-v1-flash) and its table's Qwen3.8-27B 86.3; MBPP+ 82.8 against class best 69.3; ZebraLogic 99.0 against class best 95.8 (clover-35b-a3b-preview); BFCL 85.8 against class best 59.1 (gemma-3-27b, official leaderboard prompt mode - a different harness, so directionally strong not row-for-row); SuperGPQA 61.7 against class best 61.23 (minicpm-v-4-7-35b-a3b, read by eye off a card figure) - a 0.47 margin, treat as a tie; LiveCodeBench 93.3 against the class's 'LiveCodeBench' 69.6 (rio-2-5-open) but NOT against the class's 'LiveCodeBench v6' 90.3 (qwen3-8-27b), which is a different test version and is not merged with this row. BBEH 74.3, CRUXEval 98.8, MGSM 93.7, TheoremQA 84.1, Global-MMLU 87.9, MedQA 94.6, LegalBench 84.1, FinQA 82.3, SciBench 85.3, RULER 95.7, Belebele 91.2 and the 24-benchmark average 88.1 are FIRST entries in the 20-45B band, so they set rather than beat a class best.\n\nWHAT IT LOSES - recorded rather than omitted: GPQA Diamond 89.0 vs class best 93.9 (veriloop-e2); SWE-bench Verified 73.8 vs 86.0 (qwen3-8-27b); Terminal-Bench 2.1 71.2 vs 88.8 (veriloop-e2); SWE-bench Pro 62.9 vs 77.9 (inkling-2-mini-concise) and it is beaten there by Qwen4-35B-A3B 75.2 on its own card; AIME 2025 96.7 vs 100.0 pass@8 / 96.25 mean@8 (maxwell-v1-flash); MATH-500 96.0 vs 98.0 (qwen3-30b-a3b, cyber-frost-35b); IFEval 96.9 vs 98.9 (gemma-4-31b); LongBench v2 63.9 vs 67.2 (tess-4-5-26b-a3b). The card's own Limitations section names HumanEval+ 92.7 (Qwen3.8/3.6-27B 95.7), LegalBench, LongBench v2, MATH-500, MedQA and SciBench as its weaker rows, and it prints that it is below Qwen3.8-27B on the science, professional and instruction/long-context averages.\n\nHARNESS CAVEAT: the 24-benchmark table is one harness for all thirteen models, but the three agentic tables (SWE-bench Verified, Terminal-Bench 2.1, SWE-bench Pro) were run in Harbor with its own coding agent, and for Terminal-Bench 2.1 'Quokka's attempts ran without the ten-minute limit on a single model call that applied to the other models' first runs' - so its 71.2 there is mildly advantaged. The card also says it has not run a significance test on the 1.2-point SWE-bench Verified gap to Qwen4-35B-A3B.\n\nNO DECISION-INDEX ENTRY: a generative vision-language model, not a per-option decision model.",
+  "status": "verified",
+  "confidence": 0.7,
+  "updated": "2026-12-22",
+  "sources": ["maincode-matilda-quokka-1-model-card"],
+  "benchmarks": [
+    {
+      "name": "HMMT 2025",
+      "score": 98.3,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table 'Benchmark Results', column 'Matilda Quokka 1', row 'HMMT 2025'. Same row: Qwen3.8-27B 89.6, Qwen3.6-27B 89.2, Qwen3.5-397B 78.8, Qwen3.5-122B 86.7, GLM-4.7 92.9, Qwen4-35B-A3B 86.7, gpt-oss-120b 49.2. BEATS the catalog's 20-45B class best 71.4 (qwen3-30b-a3b-thinking-2507) by 26.9. Harness printed for the whole table: same prompts, temperature 1.0, top_p 0.95, top_k 20, thinking on, up to 64,000 output tokens, strict boxed-answer extraction, no LLM judge; reasoning_effort xhigh is the default and what the results use."
+    },
+    {
+      "name": "MMLU-Pro",
+      "score": 86.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, column 'Matilda Quokka 1', row 'MMLU-Pro'. Same row: Qwen3.8-27B 86.3, Qwen3.6-27B 86.2, Qwen3.5-397B 89.2, Qwen3.5-122B 87.6, GLM-4.7 83.4, Qwen4-35B-A3B 85.2, gpt-oss-120b 79.2. BEATS the catalog's 20-45B class best 85.46 (maxwell-v1-flash) by 1.3 and the class's 85.3 (qwen3-5-35b-a3b) by 1.5. Same harness as the HMMT row."
+    },
+    {
+      "name": "MBPP+",
+      "score": 82.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'MBPP+'. Same row: Qwen3.8-27B 83.6, Qwen3.6-27B 82.3, Qwen3.5-397B 82.5, Qwen3.5-122B 77.0, GLM-4.7 83.9, Qwen4-35B-A3B 72.2, gpt-oss-120b 71.4. BEATS the catalog's 20-45B class best 69.3 (kimi-linear-reap-35b-a3b-instruct) by 13.5, but LOSES on its own card to Qwen3.8-27B 83.6 and GLM-4.7 83.9."
+    },
+    {
+      "name": "ZebraLogic",
+      "score": 99.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'ZebraLogic'. Same row: Qwen3.8-27B 98.8, Qwen3.6-27B 97.6, Qwen3.5-397B 97.3, Qwen3.5-122B 95.5, GLM-4.7 91.4, Qwen4-35B-A3B 94.1, gpt-oss-120b 85.2. BEATS the catalog's 20-45B class best 95.8 (clover-35b-a3b-preview) by 3.2. Near ceiling - 99.0 leaves 1 point of headroom."
+    },
+    {
+      "name": "BFCL",
+      "score": 85.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'BFCL'. Same row: Qwen3.8-27B 80.6, Qwen3.6-27B 84.7, Qwen3.5-397B 85.0, Qwen3.5-122B 84.6, GLM-4.7 85.2, Qwen4-35B-A3B 79.6, gpt-oss-120b 69.5. BEATS the catalog's 20-45B class best 59.1 (gemma-3-27b, BFCL official leaderboard prompt mode) by 26.7 - but the catalog row is a leaderboard harness and this is the card's own single-harness run, so treat as directionally strong, not row-for-row."
+    },
+    {
+      "name": "SuperGPQA",
+      "score": 61.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'SuperGPQA'. Same row: Qwen3.8-27B 60.4, Qwen3.6-27B 61.4, Qwen3.5-397B 70.9, Qwen3.5-122B 65.7, GLM-4.7 59.5, Qwen4-35B-A3B 63.7, gpt-oss-120b 44.3. Beats the catalog's 20-45B class best 61.23 (minicpm-v-4-7-35b-a3b, read by eye off a card figure) by 0.47 - a TIE within noise, and it loses on its own card to Qwen3.5-397B 70.9, Qwen3.5-122B 65.7 and Qwen4-35B-A3B 63.7."
+    },
+    {
+      "name": "LiveCodeBench",
+      "score": 93.3,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'LiveCodeBench'. Same row: Qwen3.8-27B 89.2, Qwen3.6-27B 88.4, Qwen3.5-397B 90.7, Qwen3.5-122B 87.3, GLM-4.7 90.0, Qwen4-35B-A3B 78.5, gpt-oss-120b 83.1. Beats the catalog's 'LiveCodeBench' 69.6 (rio-2-5-open) by 23.7 but is NOT merged with the catalog's 'LiveCodeBench v6' rows (class best 90.3, qwen3-8-27b) - different test version, separate label, no cross-record claim."
+    },
+    {
+      "name": "BBEH",
+      "score": 74.3,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'BBEH'. Same row: Qwen3.8-27B 72.3, Qwen3.6-27B 63.7, Qwen3.5-397B 69.9, Qwen3.5-122B 66.6, GLM-4.7 47.2, Qwen4-35B-A3B 61.4, gpt-oss-120b 46.8. FIRST catalog entry under this exact label in the 20-45B band, so it sets rather than beats a class best."
+    },
+    {
+      "name": "CRUXEval",
+      "score": 98.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'CRUXEval'. Same row: Qwen3.8-27B 97.6, Qwen3.6-27B 92.8, Qwen3.5-397B 95.7, Qwen3.5-122B 84.5, GLM-4.7 94.6, Qwen4-35B-A3B 93.9, gpt-oss-120b 86.8. FIRST catalog entry under this label in the 20-45B band."
+    },
+    {
+      "name": "MGSM",
+      "score": 93.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'MGSM'. Same row: Qwen3.8-27B 92.5, Qwen3.6-27B 92.3, Qwen3.5-397B 92.7, Qwen3.5-122B 92.3, GLM-4.7 92.5, Qwen4-35B-A3B 92.8, gpt-oss-120b 91.4. FIRST catalog entry under this label in the 20-45B band."
+    },
+    {
+      "name": "TheoremQA",
+      "score": 84.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'TheoremQA'. Same row: Qwen3.8-27B 83.5, Qwen3.6-27B 83.4, Qwen3.5-397B 85.5, Qwen3.5-122B 83.3, GLM-4.7 82.5, Qwen4-35B-A3B 83.5, gpt-oss-120b 82.9. FIRST catalog entry in the 20-45B band; loses on its own card to Qwen3.5-397B 85.5."
+    },
+    {
+      "name": "Global-MMLU",
+      "score": 87.9,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'Global-MMLU'. Same row: Qwen3.8-27B 86.5, Qwen3.6-27B 85.5, Qwen3.5-397B 87.6, Qwen3.5-122B 87.5, GLM-4.7 84.5, Qwen4-35B-A3B 85.3, gpt-oss-120b 81.0. FIRST catalog entry under this label in the 20-45B band."
+    },
+    {
+      "name": "MedQA",
+      "score": 94.6,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'MedQA'. Same row: Qwen3.8-27B 95.1, Qwen3.6-27B 94.7, Qwen3.5-397B 95.1, Qwen3.5-122B 94.9, GLM-4.7 92.4, Qwen4-35B-A3B 94.7, gpt-oss-120b 92.1. FIRST catalog entry in the 20-45B band; the card's own Limitations lists MedQA among its weaker rows (behind both Qwen 27B models)."
+    },
+    {
+      "name": "LegalBench",
+      "score": 84.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'LegalBench'. Same row: Qwen3.8-27B 84.0, Qwen3.6-27B 83.4, Qwen3.5-397B 82.9, Qwen3.5-122B 80.9, GLM-4.7 78.0, Qwen4-35B-A3B 84.6, gpt-oss-120b 79.9. FIRST catalog entry in the 20-45B band; loses on its own card to Qwen4-35B-A3B 84.6."
+    },
+    {
+      "name": "FinQA",
+      "score": 82.3,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'FinQA'. Same row: Qwen3.8-27B 83.3, Qwen3.6-27B 79.2, Qwen3.5-397B 78.2, Qwen3.5-122B 77.8, GLM-4.7 74.6, Qwen4-35B-A3B 82.0, gpt-oss-120b 75.5. FIRST catalog entry in the 20-45B band; loses on its own card to Qwen3.8-27B 83.3."
+    },
+    {
+      "name": "SciBench",
+      "score": 85.3,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'SciBench'. Same row: Qwen3.8-27B 86.0, Qwen3.6-27B 85.2, Qwen3.5-397B 86.9, Qwen3.5-122B 81.7, GLM-4.7 83.1, Qwen4-35B-A3B 84.0, gpt-oss-120b 81.9. FIRST catalog entry in the 20-45B band; the card's Limitations lists SciBench among its weaker rows."
+    },
+    {
+      "name": "RULER",
+      "score": 95.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'RULER'. Same row: Qwen3.8-27B 95.7 (tie), Qwen3.6-27B 98.1, Qwen3.5-397B 97.0, Qwen3.5-122B 94.8, GLM-4.7 93.2, Qwen4-35B-A3B 98.9, gpt-oss-120b 90.6. FIRST catalog entry in the 20-45B band; loses on its own card to Qwen3.6-27B, Qwen3.5-397B and Qwen4-35B-A3B."
+    },
+    {
+      "name": "Belebele",
+      "score": 91.2,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'Belebele'. Same row: Qwen3.8-27B 90.3, Qwen3.6-27B 90.0, Qwen3.5-397B 92.0, Qwen3.5-122B 90.6, GLM-4.7 89.1, Qwen4-35B-A3B 88.6, gpt-oss-120b 84.6. FIRST catalog entry in the 20-45B band; loses on its own card to Qwen3.5-397B 92.0."
+    },
+    {
+      "name": "Average (24)",
+      "score": 88.1,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "Card table, row 'Average (24)'. Same row: Qwen3.8-27B 87.1, Qwen3.6-27B 86.0, Qwen3.5-397B 86.1, Qwen3.5-122B 85.2, GLM-4.7 84.2, Qwen4-35B-A3B 84.1, gpt-oss-120b 75.2. Card's own footnote: +2.2 over Qwen3.6-27B (95% bootstrap interval [1.6, 2.8]) and +1.0 over Qwen3.8-27B ([0.5, 1.5]), above both on 16 benchmarks and below both on 3 (HumanEval+, MATH-500, MedQA). FIRST catalog entry under this label in the 20-45B band."
+    },
+    {
+      "name": "GPQA Diamond",
+      "score": 89.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "LOSES. Card table, row 'GPQA Diamond'. Same row: Qwen3.8-27B 88.9, Qwen3.6-27B 84.3, Qwen3.5-397B 86.5, Qwen3.5-122B 85.6, GLM-4.7 82.3, Qwen4-35B-A3B 86.1, gpt-oss-120b 69.7. Beats every model on its own card by 0.1 but is behind the catalog's 20-45B class best 93.9 (veriloop-e2) by 4.9."
+    },
+    {
+      "name": "SWE-bench Verified",
+      "score": 73.8,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "LOSES. Card table 'SWE-bench Verified' (% of 500 issues resolved): Matilda Quokka 1 73.8, Qwen4-35B-A3B 72.6, Qwen3.6-27B 66.2, Qwen3.5-397B-A17B 65.0. One attempt per issue, Harbor harness with the same coding agent and prompt, temperature 1.0, each on its own server. Card: 'We have not run a significance test on the 1.2-point gap to Qwen4-35B-A3B.' Behind the catalog's 20-45B class best 86.0 (qwen3-8-27b, Vals AI leaderboard, Mini-SWE-agent, xhigh) by 12.2 - different harness."
+    },
+    {
+      "name": "Terminal-Bench 2.1",
+      "score": 71.2,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "LOSES. Card table 'Terminal-Bench 2.1' (% of tasks solved): Matilda Quokka 1 71.2, Qwen4-35B-A3B 70.0, Qwen3.8-27B 68.2, Qwen3.6-27B 59.2, Qwen3.5-397B-A17B 52.1. Three attempts per task (89 tasks), same harness and terminal agent, 300,000 output-token cap per attempt. ADVANTAGED: 'Quokka's attempts ran without the ten-minute limit on a single model call that applied to the other models' first runs.' Behind the catalog's 20-45B class best 88.8 (veriloop-e2) by 17.6."
+    },
+    {
+      "name": "SWE-bench Pro",
+      "score": 62.9,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "LOSES. Card table 'SWE-bench Pro' (% of 731 tasks resolved): Qwen4-35B-A3B 75.2, Matilda Quokka 1 62.9, Qwen3.6-27B 47.1, Qwen3.5-397B-A17B 44.7. One attempt per task, same coding agent as SWE-bench Verified. Behind Qwen4-35B-A3B on its own card by 12.3 and behind the catalog's 20-45B class best 77.9 (inkling-2-mini-concise) by 15.0."
+    },
+    {
+      "name": "AIME 2025",
+      "score": 96.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "LOSES to the class best. Card table, row 'AIME 2025'. Same row: Qwen3.8-27B 92.9, Qwen3.6-27B 92.9, Qwen3.5-397B 72.1, Qwen3.5-122B 92.1, GLM-4.7 92.1, Qwen4-35B-A3B 93.3, gpt-oss-120b 77.9. Beats every model on its own card but is behind the catalog's 20-45B class best 100.0 pass@8 and 96.25 mean@8 (both maxwell-v1-flash). Not merged with the pass@8/mean@8 rows - this card prints no pass@k for its own number."
+    },
+    {
+      "name": "MATH-500",
+      "score": 96.0,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "LOSES. Card table, row 'MATH-500'. Same row: Qwen3.8-27B 97.4, Qwen3.6-27B 97.6 (bolded, best of the row), Qwen3.5-397B 95.0, Qwen3.5-122B 96.8, GLM-4.7 97.0, Qwen4-35B-A3B 93.4, gpt-oss-120b 90.2. Behind the catalog's 20-45B class best 98.0 (qwen3-30b-a3b, cyber-frost-35b) by 2.0."
+    },
+    {
+      "name": "IFEval",
+      "score": 96.9,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "LOSES. Card table, row 'IFEval'. Same row: Qwen3.8-27B 95.7, Qwen3.6-27B 90.9, Qwen3.5-397B 93.2, Qwen3.5-122B 92.8, GLM-4.7 91.9, Qwen4-35B-A3B 82.6, gpt-oss-120b 82.3. Best on its own card but behind the catalog's 20-45B class best 98.9 (gemma-4-31b) by 2.0."
+    },
+    {
+      "name": "LongBench v2",
+      "score": 63.9,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "LOSES. Card table, row 'LongBench v2'. Same row: Qwen3.8-27B 64.3, Qwen3.6-27B 63.5, Qwen3.5-397B 66.4 (bolded), Qwen3.5-122B 63.1, GLM-4.7 64.7, Qwen4-35B-A3B 66.0, gpt-oss-120b 52.7. Behind the catalog's 20-45B class best 67.2 (tess-4-5-26b-a3b) by 3.3."
+    },
+    {
+      "name": "HumanEval+",
+      "score": 92.7,
+      "scale": 100,
+      "higher_is_better": true,
+      "source": "maincode-matilda-quokka-1-model-card",
+      "vendor_claim": true,
+      "config": "LOSES on its own card. Card table, row 'HumanEval+'. Same row: Qwen3.8-27B 95.7 (bolded), Qwen3.6-27B 95.7, Qwen3.5-397B 95.1, Qwen3.5-122B 93.9, GLM-4.7 94.5, Qwen4-35B-A3B 86.6, gpt-oss-120b 56.7. Named in the card's Limitations. FIRST catalog entry under this label in the 20-45B band, so no class best to beat."
+    }
+  ]
+}
