@@ -11,21 +11,23 @@ Within the Decision Index the weight is fixed by the suite, not by us: knowledge
 
 | # | Model | Index | Know. | Lang. | Retr. | Tools | Arts | Median ms | p95 ms | ECE | Params | Base |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 2 | [Fastino GLiDE 1.2](https://huggingface.co/fastino/GLiDE) | **73.37** | 62.3 | 75.8 | 72.8 | 87.3 | 62.6 | 122 | 1545 | 0.021 | 27.8B | `Qwen/Qwen3.8-27B` |
-| 3 | [karpo-decision-31B](https://huggingface.co/MachinePulseAI/karpo-decision-31B) | **73.86** | 65.5 | 76.8 | 76.4 | 88.4 | 68.2 | 94 | 586 | 0.048 | 31.3B | `google/gemma-4-31B-it` |
 | 6 | [KnowLine 31B Gen1.5](https://huggingface.co/PelaAI/KnowLine-31B-Gen1.5) | **71.91** | 59.4 | 72.8 | 73.2 | 85.4 | 60.5 | 202 | 2633 | 0.033 | 31.3B | `google/gemma-4-31B-it` |
+| 8 | [karpo-decision-31B](https://huggingface.co/MachinePulseAI/karpo-decision-31B) | **73.86** | 65.5 | 76.8 | 76.4 | 88.4 | 68.2 | 94 | 586 | 0.048 | 31.3B | `google/gemma-4-31B-it` |
+| 10 | [Fastino GLiDE 1.2](https://huggingface.co/fastino/GLiDE) | **73.37** | 62.3 | 75.8 | 72.8 | 87.3 | 62.6 | 122 | 1545 | 0.021 | 27.8B | `Qwen/Qwen3.8-27B` |
 | 12 | [Sieve 31B v3](https://huggingface.co/sthanika-ai/Sieve-31B-v3) | **71.10** | 61.2 | 71.6 | 76.1 | 86.9 | 62.2 | 232 | 1520 | 0.054 | 31.3B | `google/gemma-4-31B-it` |
-| 20 | [Turion Jev 31B](https://huggingface.co/turion-ai/turion-jev-31b) | **70.47** | 55.4 | 69.9 | 71.2 | 78.7 | 51.3 | 144 | 815 | 0.019 | 31.3B | `google/gemma-4-31B-it` |
-| 24 | [vLLM-SR d3-ultra (Decision 3.0, 27B)](https://huggingface.co/vllm-sr/d3-ultra) | **70.18** | 62.3 | 72.3 | 71.8 | 87.8 | 63.5 | 200 | 674 | 0.067 | 26.1B | `Qwen/Qwen3.8-27B` |
-| 40 | [Perplexity Decider v1.2 (27B)](https://huggingface.co/perplexity-ai/pplx-decider-v1.2) | **67.98** | 55.3 | 71.9 | 68.1 | 85.4 | 56.2 | 144 | 1552 | 0.055 | 26.1B | `Qwen/Qwen3.8-27B` |
-| 41 | [AutoTrust-JEV-27B v1.1](https://huggingface.co/autotrust/AutoTrust-JEV-27B-v1.1) | **67.95** | 55.2 | 73.4 | 67.0 | 85.2 | 51.0 | 80 | 861 | 0.067 | 27.4B | `Qwen/Qwen3.8-27B` |
-| 44 | [Perplexity Decider v1.3 (27B)](https://huggingface.co/perplexity-ai/pplx-decider-v1.3) | **67.67** | 60.7 | 72.5 | 70.5 | 85.9 | 54.7 | 139 | 1513 | 0.042 | 26.1B | `Qwen/Qwen3.8-27B` |
-| 85 | [clef-2](https://huggingface.co/Cloudflare/clef-2) | **61.73** | 73.5 | 69.6 | 80.3 | 88.5 | 75.7 | 328 | 723 | 0.032 | 56.8B | `Qwen/Qwen4-35B-A3B` |
-| 131 | [Nemotron-3.5-Decision-8B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4) | **56.53** | 59.8 | 70.6 | 73.8 | 89.1 | 58.3 | 18 | 152 | 0.099 | 8.5B | `nvidia/Nemotron-Labs-Diffusion-8B` |
-| 143 | [Perplexity Decider Flash v1.3 (4B)](https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3) | **55.14** | 49.0 | 68.0 | 67.1 | 83.6 | 43.9 | 94 | 812 | 0.072 | 4.5B | `Qwen/Qwen3.5-4B` |
-| 153 | [Cerno 4B](https://huggingface.co/apertixai/cerno-4b) | **53.88** | 46.6 | 69.0 | 70.5 | 87.9 | 49.6 | 55 | 472 | 0.074 | 4.2B | `Qwen/Qwen3.5-4B` |
+| 35 | [vLLM-SR MOBIUS-1 (30B)](https://huggingface.co/vllm-sr/mobius-1) | **70.51** | 62.6 | 75.6 | 77.8 | 87.4 | 62.0 | 118 | 489 | 0.054 | 26.5B | — |
+| 36 | [Turion Jev 31B](https://huggingface.co/turion-ai/turion-jev-31b) | **70.47** | 55.4 | 69.9 | 71.2 | 78.7 | 51.3 | 144 | 815 | 0.019 | 31.3B | `google/gemma-4-31B-it` |
+| 39 | [vLLM-SR d3-ultra (Decision 3.0, 27B)](https://huggingface.co/vllm-sr/d3-ultra) | **70.18** | 62.3 | 72.3 | 71.8 | 87.8 | 63.5 | 200 | 674 | 0.067 | 26.1B | `Qwen/Qwen3.8-27B` |
+| 58 | [Perplexity Decider v1.2 (27B)](https://huggingface.co/perplexity-ai/pplx-decider-v1.2) | **67.98** | 55.3 | 71.9 | 68.1 | 85.4 | 56.2 | 144 | 1552 | 0.055 | 26.1B | `Qwen/Qwen3.8-27B` |
+| 59 | [AutoTrust-JEV-27B v1.1](https://huggingface.co/autotrust/AutoTrust-JEV-27B-v1.1) | **67.95** | 55.2 | 73.4 | 67.0 | 85.2 | 51.0 | 80 | 861 | 0.067 | 27.4B | `Qwen/Qwen3.8-27B` |
+| 62 | [Perplexity Decider v1.3 (27B)](https://huggingface.co/perplexity-ai/pplx-decider-v1.3) | **67.67** | 60.7 | 72.5 | 70.5 | 85.9 | 54.7 | 139 | 1513 | 0.042 | 26.1B | `Qwen/Qwen3.8-27B` |
+| 83 | [vLLM-SR MOBIUS-1 Flash (9B)](https://huggingface.co/vllm-sr/mobius-1-flash) | **65.83** | 56.4 | 74.4 | 76.9 | 88.3 | 61.6 | 88 | 245 | 0.063 | 7.9B | — |
+| 110 | [clef-2](https://huggingface.co/Cloudflare/clef-2) | **61.73** | 73.5 | 69.6 | 80.3 | 88.5 | 75.7 | 328 | 723 | 0.032 | 56.8B | `Qwen/Qwen4-35B-A3B` |
+| 165 | [Nemotron-3.5-Decision-8B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4) | **56.53** | 59.8 | 70.6 | 73.8 | 89.1 | 58.3 | 18 | 152 | 0.099 | 8.5B | `nvidia/Nemotron-Labs-Diffusion-8B` |
+| 182 | [Perplexity Decider Flash v1.3 (4B)](https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3) | **55.14** | 49.0 | 68.0 | 67.1 | 83.6 | 43.9 | 94 | 812 | 0.072 | 4.5B | `Qwen/Qwen3.5-4B` |
+| 193 | [Cerno 4B](https://huggingface.co/apertixai/cerno-4b) | **53.88** | 46.6 | 69.0 | 70.5 | 87.9 | 49.6 | 55 | 472 | 0.074 | 4.2B | `Qwen/Qwen3.5-4B` |
 
-`*` = self-reported. 0 of 13 rows are the author's own run and the upstream board has not reproduced them; every other row is board-validated on one NVIDIA RTX PRO 6000.
+`*` = self-reported. 0 of 15 rows are the author's own run and the upstream board has not reproduced them; every other row is board-validated on one NVIDIA RTX PRO 6000.
 
 
 ## Previous board edition (not comparable)
